@@ -23,9 +23,9 @@ export default function FeaturedPage() {
 				: 0;
 			await updateField.mutateAsync({ id: variant.id, field: "featured", value: true });
 			await updateField.mutateAsync({ id: variant.id, field: "featured_position", value: nextPosition });
-			notifySuccess("Öne çıkanlara eklendi.");
+			notifySuccess("Added to featured.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Eklenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't add.");
 		}
 	};
 
@@ -33,9 +33,9 @@ export default function FeaturedPage() {
 		try {
 			await updateField.mutateAsync({ id: variant.id, field: "featured", value: false });
 			await updateField.mutateAsync({ id: variant.id, field: "featured_position", value: null });
-			notifySuccess("Öne çıkanlardan kaldırıldı.");
+			notifySuccess("Removed from featured.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Kaldırılamadı.");
+			notifyError(error?.response?.data?.message || "Couldn't remove.");
 		}
 	};
 
@@ -58,30 +58,30 @@ export default function FeaturedPage() {
 				}),
 			]);
 		} catch (error) {
-			notifyError("Sıralama güncellenemedi.");
+			notifyError("Couldn't change the sort order.");
 		}
 	};
 
 	return (
 		<div>
-			<PageHeader title="Öne Çıkanlar" />
+			<PageHeader title="Featured" />
 			<p className="mb-4 text-sm text-text-light">
-				Burada seçtiğiniz varyantlar ana sayfadaki &quot;Featured Products&quot; bölümünde, aşağıdaki
-				sırayla gösterilir.
+				The variants you pick here appear in the &quot;Featured Products&quot; section of the home page, in the
+				order below.
 			</p>
 
 			<div className="max-w-md">
 				<VariantPicker
 					onSelect={handleAdd}
 					excludeIds={featured.map((f) => f.id)}
-					placeholder="Öne çıkarılacak varyant ara..."
+					placeholder="Search for a variant to feature…"
 				/>
 			</div>
 
 			<div className="mt-6 bg-white shadow-custom">
-				{isLoading && <div className="p-6 text-center text-sm text-text-light">Yükleniyor...</div>}
+				{isLoading && <div className="p-6 text-center text-sm text-text-light">Loading…</div>}
 				{!isLoading && featured.length === 0 && (
-					<div className="p-6 text-center text-sm text-text-light">Henüz öne çıkan varyant yok.</div>
+					<div className="p-6 text-center text-sm text-text-light">No featured variants yet.</div>
 				)}
 				{!isLoading && featured.length > 0 && (
 					<ul className="divide-y divide-border-gray">

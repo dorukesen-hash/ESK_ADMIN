@@ -21,7 +21,7 @@ export default function Topbar() {
 				className="flex items-center gap-1 text-sm text-text-light transition hover:text-custom-blue disabled:opacity-50"
 			>
 				<LogOut size={16} />
-				Çıkış
+				Log out
 			</button>
 		</header>
 	);

@@ -22,6 +22,8 @@ export const VARIANT_FIELD_GROUPS = [
 			{ key: "title", label: "Title", type: "text" },
 			{ key: "sku", label: "SKU", type: "text" },
 			{ key: "status", label: "Status", type: "text" },
+			// Units on hand; empty = stock not tracked (always orderable).
+			{ key: "stock_quantity", label: "Stock Qty", type: "number" },
 			{ key: "available", label: "Available", type: "boolean" },
 			{ key: "description", label: "Description", type: "text" },
 			{ key: "unit", label: "Unit", type: "text" },
@@ -167,6 +169,7 @@ export const DEFAULT_VISIBLE_KEYS = [
 	"title",
 	"sku",
 	"status",
+	"stock_quantity",
 	"available",
 	"one_four_units",
 	"five_nine_units",

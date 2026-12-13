@@ -38,10 +38,10 @@ export default function MediaPage() {
 				await uploadImage.mutateAsync(file);
 				successCount += 1;
 			} catch (error) {
-				notifyError(`"${file.name}" yüklenemedi.`);
+				notifyError(`"${file.name}" couldn't be uploaded.`);
 			}
 		}
-		if (successCount > 0) notifySuccess(`${successCount} resim yüklendi.`);
+		if (successCount > 0) notifySuccess(`${successCount} ${successCount === 1 ? "image" : "images"} uploaded.`);
 	};
 
 	const handleDelete = async () => {
@@ -50,18 +50,18 @@ export default function MediaPage() {
 				.filter((img) => selectedIds.includes(img.id))
 				.map((img) => ({ id: img.id, url: img.url }));
 			await deleteImages.mutateAsync(targets);
-			notifySuccess("Resimler silindi.");
+			notifySuccess("Images deleted.");
 			setSelectedIds([]);
 			setConfirmDeleteOpen(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Silme başarısız.");
+			notifyError(error?.response?.data?.message || "Delete failed.");
 		}
 	};
 
 	return (
 		<div>
 			<PageHeader
-				title="Görseller"
+				title="Images"
 				action={
 					<>
 						<input
@@ -74,7 +74,7 @@ export default function MediaPage() {
 						/>
 						<Button onClick={() => fileInputRef.current?.click()} isLoading={uploadImage.isPending}>
 							<span className="flex items-center gap-1">
-								<Upload size={16} /> Resim Yükle
+								<Upload size={16} /> Upload Images
 							</span>
 						</Button>
 					</>
@@ -82,18 +82,18 @@ export default function MediaPage() {
 			/>
 
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-				<SearchInput value={search} onChange={setSearch} placeholder="Görsel ara..." />
+				<SearchInput value={search} onChange={setSearch} placeholder="Search images…" />
 				{selectedIds.length > 0 && (
 					<div className="flex items-center gap-2">
-						<span className="text-sm text-text-light">{selectedIds.length} seçili</span>
+						<span className="text-sm text-text-light">{selectedIds.length} selected</span>
 						<Button variant="secondary" onClick={() => setAttachOpen(true)}>
 							<span className="flex items-center gap-1">
-								<Link2 size={16} /> Ata
+								<Link2 size={16} /> Attach
 							</span>
 						</Button>
 						<Button variant="danger" onClick={() => setConfirmDeleteOpen(true)}>
 							<span className="flex items-center gap-1">
-								<Trash2 size={16} /> Sil
+								<Trash2 size={16} /> Delete
 							</span>
 						</Button>
 					</div>
@@ -101,11 +101,11 @@ export default function MediaPage() {
 			</div>
 
 			{isLoading && (
-				<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">Yükleniyor...</div>
+				<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">Loading…</div>
 			)}
 
 			{!isLoading && images.length === 0 && (
-				<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">Görsel bulunamadı</div>
+				<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">No images found</div>
 			)}
 
 			{!isLoading && images.length > 0 && (
@@ -149,8 +149,8 @@ export default function MediaPage() {
 				open={confirmDeleteOpen}
 				onClose={() => setConfirmDeleteOpen(false)}
 				onConfirm={handleDelete}
-				title="Görselleri sil"
-				description={`${selectedIds.length} görseli silmek istediğinize emin misiniz?`}
+				title="Delete images"
+				description={`Delete ${selectedIds.length} ${selectedIds.length === 1 ? "image" : "images"}? This can't be undone.`}
 				isLoading={deleteImages.isPending}
 			/>
 		</div>

@@ -65,7 +65,7 @@ export default function ActivityLogPage() {
 				rows={logs}
 				getRowId={(row) => row.id}
 				emptyMessage="No activity recorded yet."
-				loadingMessage="Loading..."
+				loadingMessage="Loading…"
 				columns={[
 					{ key: "date", header: "Date", render: (row) => formatDate(row.createdAt) },
 					{ key: "user", header: "User", render: (row) => formatUser(row.user) },

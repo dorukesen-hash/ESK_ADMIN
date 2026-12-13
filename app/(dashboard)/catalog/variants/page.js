@@ -13,7 +13,7 @@ import { ChevronUp, ChevronDown, History, Table2, Image as ImageIcon, PencilLine
 import Button from "@/components/ui/Button";
 import { useAllVariants, useUpdateVariantField } from "@/hooks/catalog/useVariants";
 import { useCatalogTree } from "@/hooks/catalog/useCatalogNodes";
-import { ALL_VARIANT_FIELDS, DEFAULT_VISIBLE_KEYS } from "@/components/catalog/variantFieldConfig";
+import { ALL_VARIANT_FIELDS, DEFAULT_VISIBLE_KEYS, VARIANT_FIELD_GROUPS } from "@/components/catalog/variantFieldConfig";
 import VariantGridCell from "@/components/catalog/VariantGridCell";
 import VariantColumnPicker from "@/components/catalog/VariantColumnPicker";
 import VariantLayoutMenu from "@/components/catalog/VariantLayoutMenu";
@@ -28,6 +28,8 @@ import { cdnUrl } from "@/lib/cdn";
 // size of every pinned column BEFORE this one, so this array's order is what
 // actually determines each column's sticky offset).
 const PINNED_LEFT = ["select", "images", "title"];
+
+const PRICE_KEYS = VARIANT_FIELD_GROUPS.find((g) => g.id === "pricing").fields.map((f) => f.key);
 
 function buildInitialVisibility() {
 	const visibility = {};
@@ -95,7 +97,7 @@ function pinnedStyle(column) {
 }
 
 export default function VariantsGridPage() {
-	const { data: variants = [], isLoading } = useAllVariants();
+	const { data: variants = [], isLoading, isError, refetch } = useAllVariants();
 	const { data: catalogTree = [] } = useCatalogTree();
 	// Destructure just the stable mutateAsync function, not the whole mutation
 	// result object - useMutation() returns a NEW object every render (isPending
@@ -139,7 +141,7 @@ export default function VariantsGridPage() {
 			try {
 				await saveVariantField({ id, field, value });
 			} catch (error) {
-				notifyError(`Could not save "${field}".`);
+				notifyError(error?.response?.data?.message || `Could not save "${field}".`);
 				throw error;
 			}
 		},
@@ -203,6 +205,7 @@ export default function VariantsGridPage() {
 							value={ctx.getValue()}
 							type={field.type}
 							decimal={field.decimal}
+							min={PRICE_KEYS.includes(field.key) ? 0 : undefined}
 							tree={catalogTree}
 							onSave={(value) => handleSave(ctx.row.original.id, field.key, value)}
 						/>
@@ -242,7 +245,11 @@ export default function VariantsGridPage() {
 		},
 		getRowId: (row) => row.id,
 		onColumnVisibilityChange: setColumnVisibility,
-		onColumnFiltersChange: setColumnFilters,
+		// Rows hidden by a new filter must not stay selected for Bulk Edit.
+		onColumnFiltersChange: (updater) => {
+			setColumnFilters(updater);
+			setRowSelection({});
+		},
 		onSortingChange: setSorting,
 		onColumnSizingChange: setColumnSizing,
 		onRowSelectionChange: setRowSelection,
@@ -295,7 +302,14 @@ export default function VariantsGridPage() {
 			</div>
 
 			{isLoading ? (
-				<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">Loading...</div>
+				<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">Loading…</div>
+			) : isError ? (
+				<div className="bg-white p-8 text-center text-sm text-red-600 shadow-custom">
+					Couldn&apos;t load. Try again.
+					<button type="button" onClick={() => refetch()} className="ml-3 text-custom-blue hover:underline">
+						Retry
+					</button>
+				</div>
 			) : (
 				<div className="min-h-0 w-full min-w-0 flex-1 overflow-auto bg-white shadow-custom">
 					<table className="border-collapse text-sm" style={{ width: table.getTotalSize() }}>

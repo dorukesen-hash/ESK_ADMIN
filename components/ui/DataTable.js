@@ -11,13 +11,15 @@ export default function DataTable({
 	rows,
 	getRowId,
 	isLoading = false,
-	emptyMessage = "Kayıt bulunamadı",
-	loadingMessage = "Yükleniyor...",
-	actionsLabel = "İşlemler",
+	emptyMessage = "No results",
+	loadingMessage = "Loading…",
+	actionsLabel = "Actions",
 	actions,
 	onRowClick,
 	sortState,
 	onSortChange,
+	isError = false,
+	onRetry,
 }) {
 	const handleHeaderClick = (col) => {
 		if (!col.sortable || !onSortChange) return;
@@ -28,6 +30,19 @@ export default function DataTable({
 		return (
 			<div className="bg-white p-8 text-center text-sm text-text-light shadow-custom">
 				{loadingMessage}
+			</div>
+		);
+	}
+
+	if (isError) {
+		return (
+			<div className="bg-white p-8 text-center text-sm text-red-600 shadow-custom">
+				Couldn&apos;t load. Try again.
+				{onRetry && (
+					<button type="button" onClick={onRetry} className="ml-3 text-custom-blue hover:underline">
+						Retry
+					</button>
+				)}
 			</div>
 		);
 	}

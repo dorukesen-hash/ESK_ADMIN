@@ -14,13 +14,13 @@ import {
 import { notifySuccess, notifyError } from "@/lib/toast";
 
 const FIELDS = [
-	{ name: "title", label: "Başlık" },
-	{ name: "firstline", label: "Adres Satırı 1" },
-	{ name: "secondline", label: "Adres Satırı 2" },
-	{ name: "city", label: "Şehir" },
-	{ name: "state", label: "Eyalet" },
-	{ name: "zip", label: "Posta Kodu" },
-	{ name: "phone", label: "Telefon" },
+	{ name: "title", label: "Label" },
+	{ name: "firstline", label: "Address line 1" },
+	{ name: "secondline", label: "Address line 2" },
+	{ name: "city", label: "City" },
+	{ name: "state", label: "State" },
+	{ name: "zip", label: "ZIP code" },
+	{ name: "phone", label: "Phone" },
 ];
 
 const EMPTY_FORM = Object.fromEntries(FIELDS.map((f) => [f.name, ""]));
@@ -43,20 +43,20 @@ function ProfileRow({ profile, userId }) {
 	const handleSave = async () => {
 		try {
 			await updateProfile.mutateAsync({ id: profile.id, userId, ...form });
-			notifySuccess("Adres güncellendi.");
+			notifySuccess("Address updated.");
 			setEditing(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Güncellenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't update.");
 		}
 	};
 
 	const handleDelete = async () => {
 		try {
 			await deleteProfile.mutateAsync({ id: profile.id, userId });
-			notifySuccess("Adres silindi.");
+			notifySuccess("Address deleted.");
 			setDeleting(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Silme başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't delete.");
 		}
 	};
 
@@ -116,8 +116,8 @@ function ProfileRow({ profile, userId }) {
 				open={deleting}
 				onClose={() => setDeleting(false)}
 				onConfirm={handleDelete}
-				title="Adresi sil"
-				description="Bu adresi silmek istediğinize emin misiniz?"
+				title="Delete address"
+				description="Delete this address?"
 				isLoading={deleteProfile.isPending}
 			/>
 		</div>
@@ -133,22 +133,22 @@ export default function AddressBookSection({ userId }) {
 	const handleCreate = async () => {
 		try {
 			await createProfile.mutateAsync({ userId, ...form });
-			notifySuccess("Adres eklendi.");
+			notifySuccess("Address added.");
 			setForm(EMPTY_FORM);
 			setAdding(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Adres eklenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't add address.");
 		}
 	};
 
 	return (
 		<div>
 			<div className="mb-2 flex items-center justify-between">
-				<h3 className="font-medium text-text-dark">Adresler</h3>
+				<h3 className="font-medium text-text-dark">Addresses</h3>
 				{!adding && (
 					<Button type="button" variant="secondary" onClick={() => setAdding(true)}>
 						<span className="flex items-center gap-1">
-							<Plus size={16} /> Yeni Adres
+							<Plus size={16} /> New Address
 						</span>
 					</Button>
 				)}
@@ -176,19 +176,19 @@ export default function AddressBookSection({ userId }) {
 								setForm(EMPTY_FORM);
 							}}
 						>
-							İptal
+							Cancel
 						</Button>
 						<Button type="button" onClick={handleCreate} isLoading={createProfile.isPending}>
-							Kaydet
+							Save
 						</Button>
 					</div>
 				</div>
 			)}
 
 			{isLoading ? (
-				<p className="text-sm text-text-light">Yükleniyor...</p>
+				<p className="text-sm text-text-light">Loading…</p>
 			) : profiles.length === 0 ? (
-				<p className="text-sm text-text-light">Kayıtlı adres bulunamadı.</p>
+				<p className="text-sm text-text-light">No saved addresses.</p>
 			) : (
 				<div>
 					{profiles.map((profile) => (

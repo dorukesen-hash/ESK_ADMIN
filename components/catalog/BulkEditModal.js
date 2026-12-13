@@ -8,7 +8,8 @@ import { ALL_VARIANT_FIELDS } from "@/components/catalog/variantFieldConfig";
 import { useUpdateVariantField } from "@/hooks/catalog/useVariants";
 import { notifySuccess, notifyError } from "@/lib/toast";
 
-const EDITABLE_FIELDS = ALL_VARIANT_FIELDS.filter((f) => f.type !== "readonly");
+// sku/title identify a single variant - one value across many rows is never intended.
+const EDITABLE_FIELDS = ALL_VARIANT_FIELDS.filter((f) => f.type !== "readonly" && f.key !== "sku" && f.key !== "title");
 
 // Sets ONE field to ONE value across every selected row. Reuses the same
 // per-cell PUT (id, field: value) the grid's own autosave uses - each row is
@@ -19,30 +20,40 @@ export default function BulkEditModal({ open, onClose, variantIds = [], onApplie
 	const [fieldKey, setFieldKey] = useState(EDITABLE_FIELDS[0]?.key ?? "");
 	const [value, setValue] = useState("");
 	const [booleanValue, setBooleanValue] = useState(false);
+	const [clear, setClear] = useState(false);
 	const [isApplying, setIsApplying] = useState(false);
 	const { mutateAsync: saveVariantField } = useUpdateVariantField();
 
 	const field = EDITABLE_FIELDS.find((f) => f.key === fieldKey);
 
+	const isBoolean = field?.type === "boolean";
+	const isClearing = clear && !isBoolean;
+	const canApply = variantIds.length > 0 && Boolean(field) && (isBoolean || isClearing || value.trim() !== "");
+	const effectLabel = isClearing
+		? `${field?.label} will be cleared on ${variantIds.length} variant${variantIds.length === 1 ? "" : "s"}`
+		: `${field?.label} will be set to ${isBoolean ? (booleanValue ? "Yes" : "No") : value.trim()} on ${variantIds.length} variant${variantIds.length === 1 ? "" : "s"}`;
+
 	const handleApply = async (e) => {
 		e.preventDefault();
-		if (!field) return;
+		if (!canApply) return;
 
-		let finalValue = value;
-		if (field.type === "boolean") {
+		let finalValue = value.trim();
+		if (isBoolean) {
 			finalValue = booleanValue;
+		} else if (isClearing) {
+			finalValue = null;
 		} else if (field.type === "number") {
-			finalValue = value === "" ? null : Number(value);
-			if (finalValue !== null && Number.isNaN(finalValue)) {
+			finalValue = Number(value);
+			if (Number.isNaN(finalValue)) {
 				notifyError("Enter a valid number.");
 				return;
 			}
-			if (finalValue !== null && !field.decimal) finalValue = Math.round(finalValue);
+			if (!field.decimal) finalValue = Math.round(finalValue);
 		}
 
 		setIsApplying(true);
 		const results = await Promise.allSettled(
-			variantIds.map((id) => saveVariantField({ id, field: field.key, value: finalValue }))
+			variantIds.map((id) => saveVariantField({ id, field: field.key, value: finalValue, clear: isClearing, bulk: true }))
 		);
 		setIsApplying(false);
 
@@ -74,6 +85,7 @@ export default function BulkEditModal({ open, onClose, variantIds = [], onApplie
 							setFieldKey(e.target.value);
 							setValue("");
 							setBooleanValue(false);
+							setClear(false);
 						}}
 						className={selectClass}
 					>
@@ -96,23 +108,35 @@ export default function BulkEditModal({ open, onClose, variantIds = [], onApplie
 						{field.label}
 					</label>
 				) : (
-					<FormField label="New value">
-						<input
-							type={field?.type === "number" ? "number" : "text"}
-							value={value}
-							onChange={(e) => setValue(e.target.value)}
-							className={inputClass}
-							autoFocus
-						/>
-					</FormField>
+					<>
+						<FormField label="New value">
+							<input
+								type={field?.type === "number" ? "number" : "text"}
+								value={clear ? "" : value}
+								onChange={(e) => setValue(e.target.value)}
+								disabled={clear}
+								className={inputClass}
+								autoFocus
+							/>
+						</FormField>
+						<label className="flex items-center gap-2 text-sm text-text-dark">
+							<input
+								type="checkbox"
+								checked={clear}
+								onChange={(e) => setClear(e.target.checked)}
+								className={checkboxClass}
+							/>
+							Clear field
+						</label>
+					</>
 				)}
 
 				<div className="flex justify-end gap-2 pt-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
 						Cancel
 					</Button>
-					<Button type="submit" isLoading={isApplying} disabled={variantIds.length === 0}>
-						Apply
+					<Button type="submit" isLoading={isApplying} disabled={!canApply}>
+						{canApply ? effectLabel : "Apply"}
 					</Button>
 				</div>
 			</form>

@@ -23,6 +23,7 @@ import { useOrderStatusList } from "@/hooks/orders/useOrderStatuses";
 import { useCarriers } from "@/hooks/fulfillment/useCarriers";
 import { useShipmentStatuses } from "@/hooks/fulfillment/useShipments";
 import { notifySuccess, notifyError } from "@/lib/toast";
+import { lineTotal, unitPrice, itemRefundAmount } from "@/lib/orderPayload";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -30,24 +31,24 @@ const REFUNDED_STATUS_ID = 6;
 const CANCELLED_STATUS_ID = 5;
 
 const AUDIT_ACTION_LABELS = {
-	status_change: "Durum Değişikliği",
-	refund: "İade",
-	items_edit: "Kalemler Düzenlendi",
-	manual_create: "Manuel Sipariş Oluşturuldu",
-	email_sent: "Onay E-postası",
-	email_failed: "E-posta Gönderilemedi",
-	price_mismatch: "Fiyat Uyuşmazlığı",
-	item_refund: "Kalem İadesi",
+	status_change: "Status change",
+	refund: "Refund",
+	items_edit: "Line items edited",
+	manual_create: "Manual order created",
+	email_sent: "Confirmation email",
+	email_failed: "Email failed",
+	price_mismatch: "Price mismatch",
+	item_refund: "Line item refund",
 };
 
 function formatAuditUser(user) {
-	if (!user) return "Sistem";
+	if (!user) return "System";
 	const name = `${user.name ?? ""} ${user.surname ?? ""}`.trim();
-	return name || user.email || "Sistem";
+	return name || user.email || "System";
 }
 
 export default function OrderDetailModal({ orderId, onClose }) {
-	const { data: order, isLoading } = useOrder(orderId);
+	const { data: order, isLoading, isFetching, refetch } = useOrder(orderId);
 	const { data: statuses = [] } = useOrderStatusList();
 	const { data: carriers = [] } = useCarriers();
 	const { data: shipmentStatuses = [] } = useShipmentStatuses();
@@ -76,30 +77,43 @@ export default function OrderDetailModal({ orderId, onClose }) {
 	const [shippingForm, setShippingForm] = useState({});
 	const [billingForm, setBillingForm] = useState({});
 	const [adminNote, setAdminNote] = useState("");
+	const [seededId, setSeededId] = useState(null);
+	const [refundError, setRefundError] = useState("");
+	const [refundingItemId, setRefundingItemId] = useState(null);
+
+	const seedItems = (source) => {
+		const notes = {};
+		(source.orderitems ?? []).forEach((item) => {
+			notes[item.id] = item.note ?? "";
+		});
+		setItemNotes(notes);
+		setEditableItems(
+			(source.orderitems ?? []).map((item) => ({
+				id: item.id,
+				title: item.title,
+				code: item.code,
+				unitPrice: unitPrice(item.price, item.quantity),
+				quantity: item.quantity,
+			}))
+		);
+	};
 
 	useEffect(() => {
-		if (order) {
-			setStatusId(order.orderstatusId ? String(order.orderstatusId) : "");
+		if (!orderId) setSeededId(null);
+	}, [orderId]);
+
+	useEffect(() => {
+		if (order) setStatusId(order.orderstatusId ? String(order.orderstatusId) : "");
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [order?.id, order?.orderstatusId]);
+
+	// Seeds the drafts once per opened order, from fresh (not cached) data -
+	// a later background refetch must not wipe what staff is typing.
+	useEffect(() => {
+		if (order && !isFetching && seededId !== order.id) {
+			setSeededId(order.id);
 			setTrackingNumber(order.trackingNumber ?? "");
-			const notes = {};
-			(order.orderitems ?? []).forEach((item) => {
-				notes[item.id] = item.note ?? "";
-			});
-			setItemNotes(notes);
-			setEditableItems(
-				(order.orderitems ?? []).map((item) => ({
-					id: item.id,
-					title: item.title,
-					code: item.code,
-					price: item.price,
-					quantity: item.quantity,
-				}))
-			);
-			// Prefill with what's ACTUALLY left to refund (order.amountRemaining,
-			// computed fresh from Stripe), not the original order total - after a
-			// prior partial refund the full price would be wrong and dangerous
-			// to suggest by default.
-			setRefundAmount(order.amountRemaining ?? order.price ?? "");
+			seedItems(order);
 
 			setShippingForm({
 				name: order.name ?? "",
@@ -124,7 +138,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 			});
 			setAdminNote(order.extra_informations?.adminNote ?? "");
 		}
-	}, [order]);
+	}, [order, isFetching, seededId]);
 
 	if (!orderId) return null;
 
@@ -132,9 +146,9 @@ export default function OrderDetailModal({ orderId, onClose }) {
 		if (!statusId) return;
 		try {
 			await updateStatus.mutateAsync({ orderId, orderStatusId: Number(statusId) });
-			notifySuccess("Durum güncellendi.");
+			notifySuccess("Status updated.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Güncellenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't update.");
 		}
 	};
 
@@ -147,10 +161,10 @@ export default function OrderDetailModal({ orderId, onClose }) {
 				trackingNumber,
 				shipmentstatusId: shipmentstatusId ? Number(shipmentstatusId) : null,
 			});
-			notifySuccess("İşlem tamamlandı.");
+			notifySuccess("Order completed.");
 			setShowComplete(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "İşlem başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't complete the order.");
 		}
 	};
 
@@ -172,19 +186,19 @@ export default function OrderDetailModal({ orderId, onClose }) {
 				},
 				adminNote,
 			});
-			notifySuccess("Adres bilgileri güncellendi.");
+			notifySuccess("Addresses updated.");
 			setShowAddressEdit(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Güncellenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't update.");
 		}
 	};
 
 	const handleSaveItemNote = async (itemId) => {
 		try {
 			await updateItemNote.mutateAsync({ orderItemId: itemId, note: itemNotes[itemId] ?? "" });
-			notifySuccess("Not kaydedildi.");
+			notifySuccess("Note saved.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Not kaydedilemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't save the note.");
 		}
 	};
 
@@ -198,30 +212,45 @@ export default function OrderDetailModal({ orderId, onClose }) {
 		return { refundedQty, originalQty: original?.quantity ?? 0 };
 	};
 
-	const handleRefundItem = async (itemId) => {
+	const askRefundItem = (itemId) => {
 		const qty = parseInt(itemRefundQty[itemId], 10);
-		if (!qty || qty <= 0) return;
+		const { refundedQty, originalQty } = getItemRefundInfo(itemId);
+		if (!(qty > 0) || qty > originalQty - refundedQty) {
+			notifyError(`Refund qty must be between 1 and ${originalQty - refundedQty}.`);
+			return;
+		}
+		setRefundingItemId(itemId);
+	};
+
+	const handleRefundItem = async () => {
+		const itemId = refundingItemId;
 		try {
-			await refundOrderItem.mutateAsync({ orderId, itemId, quantity: qty });
-			notifySuccess("Kalem iade edildi.");
+			await refundOrderItem.mutateAsync({ orderId, itemId, quantity: parseInt(itemRefundQty[itemId], 10) });
+			notifySuccess("Line item refunded.");
 			setItemRefundQty((prev) => ({ ...prev, [itemId]: "" }));
+			setRefundingItemId(null);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "İade başarısız.");
+			notifyError(error?.response?.data?.message || "Refund failed.");
 		}
 	};
 
+	const refundMax = Number(order?.amountRemaining ?? order?.price ?? 0);
+	const refundValue = Number(refundAmount);
+	const isRefundValid = refundValue > 0 && refundValue <= refundMax;
+
 	const handleRefund = async () => {
+		if (!isRefundValid) return;
+		setRefundError("");
 		try {
-			const res = await refundOrder.mutateAsync({ orderId, amount: refundAmount ? Number(refundAmount) : undefined });
+			const res = await refundOrder.mutateAsync({ orderId, amount: refundValue });
 			notifySuccess(
 				res.data?.isFullyRefunded
-					? "Sipariş tamamen iade edildi."
-					: `$${Number(res.data?.amountRefunded ?? 0).toFixed(2)} iade edildi (kısmi).`
+					? "Order fully refunded."
+					: `Partial refund of $${Number(res.data?.amountRefunded ?? 0).toFixed(2)} issued.`
 			);
 			setConfirmingRefund(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "İade başarısız.");
-			setConfirmingRefund(false);
+			setRefundError(error?.response?.data?.message || "Refund failed.");
 		}
 	};
 
@@ -234,10 +263,14 @@ export default function OrderDetailModal({ orderId, onClose }) {
 	};
 
 	const addEditableItem = (variant) => {
-		setEditableItems((prev) => [...prev, { variantId: variant.id, title: variant.title, code: variant.sku, price: "", quantity: 1 }]);
+		setEditableItems((prev) => [...prev, { variantId: variant.id, title: variant.title, code: variant.sku, unitPrice: "", quantity: 1 }]);
 	};
 
 	const handleSaveItems = async () => {
+		if (editableItems.some((it) => lineTotal(it.unitPrice, it.quantity) === null)) {
+			notifyError("Enter a qty (at least 1) and a unit price (0 or more) for every line item.");
+			return;
+		}
 		try {
 			await updateItems.mutateAsync({
 				orderId,
@@ -245,24 +278,30 @@ export default function OrderDetailModal({ orderId, onClose }) {
 					id: it.id,
 					variantId: it.variantId,
 					title: it.title,
-					price: parseFloat(it.price) || 0,
-					quantity: parseInt(it.quantity, 10) || 1,
+					price: lineTotal(it.unitPrice, it.quantity),
+					quantity: parseInt(it.quantity, 10),
 				})),
 			});
-			notifySuccess("Kalemler güncellendi.");
+			notifySuccess("Line items updated.");
+			// New lines only get their id (notes, per-item refund) from the server.
+			const { data: saved } = await refetch();
+			if (saved) seedItems(saved);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Kalemler güncellenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't update line items.");
 		}
 	};
 
 	const handleResend = async () => {
 		try {
 			await resendConfirmation.mutateAsync(orderId);
-			notifySuccess("Sipariş onay e-postası yeniden gönderildi.");
+			notifySuccess("Order confirmation email resent.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "E-posta gönderilemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't send the email.");
 		}
 	};
+
+	const refundingItem = order?.orderitems?.find((oi) => oi.id === refundingItemId);
+	const refundingQty = parseInt(itemRefundQty[refundingItemId], 10) || 0;
 
 	const statusName = (id) => statuses.find((s) => String(s.id) === String(id))?.name ?? `#${id}`;
 	const formatAuditValue = (entry, value) => {
@@ -290,16 +329,16 @@ export default function OrderDetailModal({ orderId, onClose }) {
 		<Modal
 			open={Boolean(orderId)}
 			onClose={onClose}
-			title={order ? `Sipariş #${order.orderNumber}` : "Sipariş"}
+			title={order ? `Order #${order.orderNumber}` : "Order"}
 			maxWidth="max-w-6xl"
 		>
-			{isLoading || !order ? (
-				<p className="text-sm text-text-light">Yükleniyor...</p>
+			{isLoading || !order || seededId !== order.id ? (
+				<p className="text-sm text-text-light">Loading…</p>
 			) : (
 				<div className="max-h-[80vh] space-y-6 overflow-y-auto pr-1">
 					<div className="grid grid-cols-1 gap-4 text-sm tablet:grid-cols-3">
 						<div>
-							<p className="text-text-light">Müşteri</p>
+							<p className="text-text-light">Customer</p>
 							<p className="text-text-dark">
 								{order.customer?.name} {order.customer?.surname}
 							</p>
@@ -307,13 +346,13 @@ export default function OrderDetailModal({ orderId, onClose }) {
 						</div>
 						<div>
 							<div className="flex items-center justify-between">
-								<p className="text-text-light">Kargo Adresi</p>
+								<p className="text-text-light">Shipping address</p>
 								<button
 									type="button"
 									onClick={() => setShowAddressEdit((v) => !v)}
 									className="text-xs text-custom-blue hover:underline"
 								>
-									{showAddressEdit ? "Kapat" : "Düzenle"}
+									{showAddressEdit ? "Close" : "Edit"}
 								</button>
 							</div>
 							<p className="text-text-dark">
@@ -324,45 +363,50 @@ export default function OrderDetailModal({ orderId, onClose }) {
 							</p>
 						</div>
 						<div>
-							<p className="text-text-light">Sipariş Bilgisi</p>
+							<p className="text-text-light">Order info</p>
 							<p className="text-text-dark">{order.orderstatus?.name ?? "-"}</p>
 							<p className="text-text-light">
-								{order.createdAt ? new Date(order.createdAt).toLocaleDateString("tr-TR") : "-"}
-								{order.trackingNumber ? ` · Takip: ${order.trackingNumber}` : ""}
+								{order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-US") : "-"}
+								{order.trackingNumber ? ` · Tracking: ${order.trackingNumber}` : ""}
 							</p>
 						</div>
 						<div>
-							<p className="text-text-light">Ödeme</p>
+							<p className="text-text-light">Payment</p>
 							<p className="text-text-dark">
 								${Number(order.price ?? 0).toFixed(2)}{" "}
 								<span className={order.isPaid ? "text-green-600" : "text-red-500"}>
-									({order.isPaid ? "Ödendi" : "Ödenmedi"})
+									({order.isPaid ? "Paid" : "Unpaid"})
 								</span>
 							</p>
 							{order.amountRefunded > 0 && (
 								<p className="text-text-light">
-									İade Edilen: <span className="text-red-500">${Number(order.amountRefunded).toFixed(2)}</span>
-									{" · "}Kalan: ${Number(order.amountRemaining ?? 0).toFixed(2)}
+									Refunded: <span className="text-red-500">${Number(order.amountRefunded).toFixed(2)}</span>
+									{" · "}Remaining: ${Number(order.amountRemaining ?? 0).toFixed(2)}
+								</p>
+							)}
+							{(order.amountRefunded > 0 || order.orderstatusId === REFUNDED_STATUS_ID) && (
+								<p className="text-xs text-amber-600">
+									Reminder: Refunds do not put stock back. If the goods came back, update the stock quantity by hand.
 								</p>
 							)}
 							{order.discount_code && (
 								<p className="text-text-light">
-									İndirim: {order.discount_code.code} (-${Number(order.discountAmount ?? 0).toFixed(2)})
+									Discount: {order.discount_code.code} (-${Number(order.discountAmount ?? 0).toFixed(2)})
 								</p>
 							)}
 							<p className="text-text-light">
 								{order.transactions?.[0]
-									? `Ödeme: ${order.transactions[0].payment_method || "-"} · ${order.transactions[0].payment_id || "-"}`
-									: "Ödeme: Manuel (Stripe dışı)"}
+									? `Payment: ${order.transactions[0].payment_method || "-"} · ${order.transactions[0].payment_id || "-"}`
+									: "Payment: Manual (outside Stripe)"}
 							</p>
 						</div>
 						<div>
-							<p className="text-text-light">Kargo</p>
+							<p className="text-text-light">Shipping</p>
 							<p className="text-text-dark">{order.shipment?.carrier?.name ?? "-"}</p>
 							<p className="text-text-light">
-								Ücret: ${Number(order.shipment?.totalPrice ?? 0).toFixed(2)}
+								Cost: ${Number(order.shipment?.totalPrice ?? 0).toFixed(2)}
 								{order.shipment?.totalWeight ? ` · ${order.shipment.totalWeight} lb` : ""}
-								{order.shipment?.totalDeci ? ` · ${order.shipment.totalDeci} deci` : ""}
+								{order.shipment?.totalDeci ? ` · Dim. weight ${order.shipment.totalDeci}` : ""}
 							</p>
 						</div>
 					</div>
@@ -371,58 +415,58 @@ export default function OrderDetailModal({ orderId, onClose }) {
 						<div className="space-y-4 bg-custom-table-soft-blue p-4">
 						<div className="grid grid-cols-1 gap-6 tablet:grid-cols-2">
 							<div>
-								<p className="mb-2 text-sm font-medium text-text-dark">Kargo Adresi</p>
+								<p className="mb-2 text-sm font-medium text-text-dark">Shipping address</p>
 								<div className="grid grid-cols-2 gap-3">
-									<FormField label="Ad Soyad">
+									<FormField label="Full name">
 										<input
 											value={shippingForm.name ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, name: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="E-posta">
+									<FormField label="Email">
 										<input
 											value={shippingForm.email ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, email: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Telefon">
+									<FormField label="Phone">
 										<input
 											value={shippingForm.phone ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, phone: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Adres Satırı 1">
+									<FormField label="Address line 1">
 										<input
 											value={shippingForm.firstline ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, firstline: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Adres Satırı 2">
+									<FormField label="Address line 2">
 										<input
 											value={shippingForm.secondline ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, secondline: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Şehir">
+									<FormField label="City">
 										<input
 											value={shippingForm.city ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, city: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Eyalet">
+									<FormField label="State">
 										<input
 											value={shippingForm.state ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, state: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Posta Kodu">
+									<FormField label="ZIP code">
 										<input
 											value={shippingForm.zip ?? ""}
 											onChange={(e) => setShippingForm((f) => ({ ...f, zip: e.target.value }))}
@@ -433,58 +477,58 @@ export default function OrderDetailModal({ orderId, onClose }) {
 							</div>
 
 							<div>
-								<p className="mb-2 text-sm font-medium text-text-dark">Fatura Adresi</p>
+								<p className="mb-2 text-sm font-medium text-text-dark">Billing address</p>
 								<div className="grid grid-cols-2 gap-3">
-									<FormField label="Ad Soyad">
+									<FormField label="Full name">
 										<input
 											value={billingForm.name ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, name: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="E-posta">
+									<FormField label="Email">
 										<input
 											value={billingForm.email ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, email: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Telefon">
+									<FormField label="Phone">
 										<input
 											value={billingForm.phone ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, phone: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Adres Satırı 1">
+									<FormField label="Address line 1">
 										<input
 											value={billingForm.firstline ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, firstline: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Adres Satırı 2">
+									<FormField label="Address line 2">
 										<input
 											value={billingForm.secondline ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, secondline: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Şehir">
+									<FormField label="City">
 										<input
 											value={billingForm.city ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, city: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Eyalet">
+									<FormField label="State">
 										<input
 											value={billingForm.state ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, state: e.target.value }))}
 											className={inputClass}
 										/>
 									</FormField>
-									<FormField label="Posta Kodu">
+									<FormField label="ZIP code">
 										<input
 											value={billingForm.zip ?? ""}
 											onChange={(e) => setBillingForm((f) => ({ ...f, zip: e.target.value }))}
@@ -495,7 +539,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 							</div>
 						</div>
 
-						<FormField label="Admin Notu">
+						<FormField label="Admin note">
 								<textarea
 									value={adminNote}
 									onChange={(e) => setAdminNote(e.target.value)}
@@ -506,14 +550,14 @@ export default function OrderDetailModal({ orderId, onClose }) {
 
 							<div className="flex justify-end">
 								<Button onClick={handleSaveAddress} isLoading={updateOrder.isPending}>
-									Adres Bilgilerini Kaydet
+									Save addresses
 								</Button>
 							</div>
 						</div>
 					)}
 
 					<div>
-						<p className="mb-2 text-sm font-medium text-text-dark">Ürünler</p>
+						<p className="mb-2 text-sm font-medium text-text-dark">Line items</p>
 						<div className="space-y-3">
 							{editableItems.map((item, index) => (
 								<div
@@ -524,22 +568,34 @@ export default function OrderDetailModal({ orderId, onClose }) {
 										<p className="text-text-dark">
 											{item.title} <span className="text-text-light">({item.code})</span>
 										</p>
-										<div className="mt-1 flex items-center gap-2">
-											<input
-												type="number"
-												min="1"
-												value={item.quantity}
-												onChange={(e) => updateEditableItem(index, "quantity", e.target.value)}
-												className={`${inputClass} w-16`}
-											/>
-											<span className="text-text-light">adet ×</span>
-											<input
-												type="number"
-												step="0.01"
-												value={item.price}
-												onChange={(e) => updateEditableItem(index, "price", e.target.value)}
-												className={`${inputClass} w-24`}
-											/>
+										<div className="mt-1 flex items-end gap-2">
+											<label className="w-16 text-xs text-text-light">
+												Qty
+												<input
+													type="number"
+													min="1"
+													value={item.quantity}
+													onChange={(e) => updateEditableItem(index, "quantity", e.target.value)}
+													className={`${inputClass} mt-1`}
+												/>
+											</label>
+											<span className="py-2 text-text-light">×</span>
+											<label className="w-28 text-xs text-text-light">
+												Unit price ($)
+												<input
+													type="number"
+													step="any"
+													min="0"
+													placeholder="Unit price"
+													title="Unit price"
+													value={item.unitPrice}
+													onChange={(e) => updateEditableItem(index, "unitPrice", e.target.value)}
+													className={`${inputClass} mt-1`}
+												/>
+											</label>
+											<span className="py-2 text-text-light">
+												= ${(lineTotal(item.unitPrice, item.quantity) ?? 0).toFixed(2)}
+											</span>
 											<button
 												type="button"
 												onClick={() => removeEditableItem(index)}
@@ -556,7 +612,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 														setItemNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
 													}
 													rows={1}
-													placeholder="Not..."
+													placeholder="Note…"
 													className={`${textareaClass} text-xs`}
 												/>
 												<button
@@ -574,7 +630,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 											return (
 												<div className="mt-2 flex items-center gap-2">
 													{refundedQty > 0 && (
-														<span className="text-xs text-red-500">{refundedQty} adet iade edildi</span>
+														<span className="text-xs text-red-500">{refundedQty} refunded</span>
 													)}
 													{remaining > 0 && (
 														<>
@@ -582,7 +638,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 																type="number"
 																min="1"
 																max={remaining}
-																placeholder={`maks. ${remaining}`}
+																placeholder={`max ${remaining}`}
 																value={itemRefundQty[item.id] ?? ""}
 																onChange={(e) =>
 																	setItemRefundQty((prev) => ({ ...prev, [item.id]: e.target.value }))
@@ -591,10 +647,11 @@ export default function OrderDetailModal({ orderId, onClose }) {
 															/>
 															<button
 																type="button"
-																onClick={() => handleRefundItem(item.id)}
+																onClick={() => askRefundItem(item.id)}
 																disabled={refundOrderItem.isPending}
 																className="text-text-light hover:text-red-600"
-																title="Bu kalemden iade et"
+																title="Refund this line item"
+																aria-label="Refund this line item"
 															>
 																<Undo2 size={14} />
 															</button>
@@ -608,23 +665,26 @@ export default function OrderDetailModal({ orderId, onClose }) {
 							))}
 						</div>
 						<div className="mt-3">
-							<VariantPicker onSelect={addEditableItem} placeholder="Ürün ekle..." />
+							<VariantPicker onSelect={addEditableItem} placeholder="Add product…" />
 						</div>
 						<div className="mt-3 flex items-center justify-between">
 							<p className="text-xs text-text-light">
-								Kalem değişiklikleri Stripe ödemesine otomatik yansımaz - fark varsa iade/ek tahsilat elle
-								yapılmalı.
+								Line item changes do not update the Stripe payment. If the total changes, refund or charge the
+								difference by hand.
 							</p>
 							<Button onClick={handleSaveItems} isLoading={updateItems.isPending}>
-								Kalemleri Kaydet
+								Save line items
 							</Button>
 						</div>
 					</div>
 
 					<div className="flex flex-wrap items-end gap-4 border-t border-border-gray pt-4">
-						<FormField label="Durum">
+						<FormField label="Status">
 							<select value={statusId} onChange={(e) => setStatusId(e.target.value)} className={selectClass}>
-								{statuses.map((s) => {
+								{/* Refunded is only ever set by the refund actions - listed just to show the current value. */}
+								{statuses
+									.filter((s) => s.id !== REFUNDED_STATUS_ID || order.orderstatusId === REFUNDED_STATUS_ID)
+									.map((s) => {
 									const isCancelledLocked =
 										s.id === CANCELLED_STATUS_ID && order.isPaid && order.orderstatusId !== REFUNDED_STATUS_ID;
 									return (
@@ -632,20 +692,24 @@ export default function OrderDetailModal({ orderId, onClose }) {
 											key={s.id}
 											value={s.id}
 											disabled={isCancelledLocked}
-											title={isCancelledLocked ? "Ödenmiş sipariş - önce iade edin" : undefined}
+											title={isCancelledLocked ? "Paid order. Refund it first." : undefined}
 										>
 											{s.name}
-											{isCancelledLocked ? " (önce iade edin)" : ""}
+											{isCancelledLocked ? " (refund first)" : ""}
 										</option>
 									);
 								})}
 							</select>
 						</FormField>
-						<Button onClick={handleStatusSave} isLoading={updateStatus.isPending} disabled={!statusId}>
-							Durumu Kaydet
+						<Button
+							onClick={handleStatusSave}
+							isLoading={updateStatus.isPending}
+							disabled={!statusId || Number(statusId) === order.orderstatusId}
+						>
+							Save status
 						</Button>
 
-						{order.orderstatusId !== 3 && (
+						{![3, CANCELLED_STATUS_ID, REFUNDED_STATUS_ID].includes(order.orderstatusId) && (
 							<Button
 								variant="secondary"
 								onClick={() => {
@@ -656,20 +720,32 @@ export default function OrderDetailModal({ orderId, onClose }) {
 									setShowComplete((v) => !v);
 								}}
 							>
-								Siparişi Tamamla
+								Complete order
 							</Button>
 						)}
 
 						{order.isPaid && order.orderstatusId !== REFUNDED_STATUS_ID && (
-							<Button variant="danger" onClick={() => setConfirmingRefund(true)} isLoading={refundOrder.isPending}>
-								İade Et
+							<Button
+								variant="danger"
+								onClick={() => {
+									// Prefill with what's ACTUALLY left to refund (order.amountRemaining,
+									// computed fresh from Stripe), not the original order total - after a
+									// prior partial refund the full price would be wrong and dangerous
+									// to suggest by default.
+									setRefundAmount(order.amountRemaining ?? order.price ?? "");
+									setRefundError("");
+									setConfirmingRefund(true);
+								}}
+								isLoading={refundOrder.isPending}
+							>
+								Refund
 							</Button>
 						)}
 
 						<div className="flex flex-col">
 							{order.invoice && (
 								<span className="text-xs text-text-light">
-									{order.invoice.documentNumber} · {new Date(order.invoice.issueDate).toLocaleDateString("tr-TR")}
+									{order.invoice.documentNumber} · {new Date(order.invoice.issueDate).toLocaleDateString("en-US")}
 								</span>
 							)}
 							<a
@@ -678,7 +754,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 								rel="noreferrer"
 								className="text-sm text-custom-blue hover:underline"
 							>
-								Fatura PDF
+								Invoice PDF
 							</a>
 						</div>
 
@@ -688,7 +764,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 							rel="noreferrer"
 							className="text-sm text-custom-blue hover:underline"
 						>
-							Fişi Yazdır
+							Print packing slip
 						</a>
 
 						<button
@@ -697,15 +773,15 @@ export default function OrderDetailModal({ orderId, onClose }) {
 							disabled={resendConfirmation.isPending}
 							className="text-sm text-custom-blue hover:underline disabled:opacity-50"
 						>
-							E-postayı Yeniden Gönder
+							Resend email
 						</button>
 					</div>
 
 					{showComplete && (
 						<div className="flex flex-wrap items-end gap-4 bg-custom-table-soft-blue p-4">
-							<FormField label="Kargo Firması">
+							<FormField label="Carrier">
 								<select value={carrierId} onChange={(e) => setCarrierId(e.target.value)} className={selectClass}>
-									<option value="">Seçiniz</option>
+									<option value="">Select…</option>
 									{carriers.map((c) => (
 										<option key={c.id} value={c.id}>
 											{c.name}
@@ -713,20 +789,20 @@ export default function OrderDetailModal({ orderId, onClose }) {
 									))}
 								</select>
 							</FormField>
-							<FormField label="Takip Numarası">
+							<FormField label="Tracking number">
 								<input
 									value={trackingNumber}
 									onChange={(e) => setTrackingNumber(e.target.value)}
 									className={inputClass}
 								/>
 							</FormField>
-							<FormField label="Kargo Durumu">
+							<FormField label="Shipping status">
 								<select
 									value={shipmentstatusId}
 									onChange={(e) => setShipmentstatusId(e.target.value)}
 									className={selectClass}
 								>
-									<option value="">Belirtilmedi</option>
+									<option value="">Not set</option>
 									{shipmentStatuses.map((s) => (
 										<option key={s.id} value={s.id}>
 											{s.name}
@@ -739,14 +815,14 @@ export default function OrderDetailModal({ orderId, onClose }) {
 								isLoading={completeOrder.isPending}
 								disabled={!carrierId || !trackingNumber}
 							>
-								Onayla
+								Confirm
 							</Button>
 						</div>
 					)}
 
 					{auditLog.length > 0 && (
 						<div className="border-t border-border-gray pt-4">
-							<p className="mb-2 text-sm font-medium text-text-dark">Sipariş Geçmişi</p>
+							<p className="mb-2 text-sm font-medium text-text-dark">Order history</p>
 							<div className="space-y-1 text-xs">
 								{auditLog.map((entry) => (
 									<div key={entry.id} className="flex items-center justify-between text-text-light">
@@ -756,7 +832,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
 											{" · "}
 											{formatAuditUser(entry.actor)}
 										</span>
-										<span>{new Date(entry.createdAt).toLocaleString("tr-TR")}</span>
+										<span>{new Date(entry.createdAt).toLocaleString("en-US")}</span>
 									</div>
 								))}
 							</div>
@@ -769,23 +845,41 @@ export default function OrderDetailModal({ orderId, onClose }) {
 				open={confirmingRefund}
 				onClose={() => setConfirmingRefund(false)}
 				onConfirm={handleRefund}
-				title="Siparişi iade et"
-				description="Bu tutar Stripe üzerinden iade edilecek. Tam tutar iade edilirse durum 'Refunded' olur; kısmi iade durumu değiştirmez. Bu işlem geri alınamaz."
-				confirmLabel="İade Et"
+				title="Refund order"
+				description="This amount will be refunded through Stripe. A full refund sets the status to 'Refunded'; a partial refund does not change the status. This can't be undone. Refunds do not put stock back. If the goods came back, update the stock quantity by hand."
+				confirmLabel={isRefundValid ? `Refund $${refundValue.toFixed(2)}` : "Refund"}
 				confirmVariant="danger"
+				confirmDisabled={!isRefundValid}
 				isLoading={refundOrder.isPending}
 			>
-				<FormField label="İade Tutarı ($)">
+				<FormField label={`Refund amount ($), max $${refundMax.toFixed(2)}`}>
 					<input
 						type="number"
 						step="0.01"
 						min="0.01"
+						max={refundMax}
 						value={refundAmount}
 						onChange={(e) => setRefundAmount(e.target.value)}
 						className={inputClass}
 					/>
 				</FormField>
+				{refundError && <p className="mt-2 text-sm text-red-600">{refundError}</p>}
 			</ConfirmDialog>
+
+			<ConfirmDialog
+				open={Boolean(refundingItem)}
+				onClose={() => setRefundingItemId(null)}
+				onConfirm={handleRefundItem}
+				title="Refund line item"
+				description={
+					refundingItem
+						? `$${itemRefundAmount(refundingItem, refundingQty, order.orderitems, order.discountAmount).toFixed(2)} will be refunded for ${refundingQty} × "${refundingItem.title}". This can't be undone. Refunds do not put stock back. If the goods came back, update the stock quantity by hand.`
+						: undefined
+				}
+				confirmLabel="Refund"
+				confirmVariant="danger"
+				isLoading={refundOrderItem.isPending}
+			/>
 		</Modal>
 	);
 }

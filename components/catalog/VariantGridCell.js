@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import CatalogNodePicker from "./CatalogNodePicker";
+import { notifyError } from "@/lib/toast";
 
 const DEBOUNCE_MS = 700;
 
-// Autosave, no Save button: text/number debounce after typing stops (and
-// flush immediately on blur); boolean and node save the instant they change.
+// Autosave, no Save button: text debounces after typing stops (and flushes
+// immediately on blur/Enter); number saves on blur/Enter only - a typing
+// pause must never save a half-typed price; boolean and node save the
+// instant they change.
 // Each cell owns its own draft/status state so typing in one cell never
 // re-renders the other ~thousands of cells in the grid.
-export default function VariantGridCell({ value, type, decimal, tree, onSave }) {
+export default function VariantGridCell({ value, type, decimal, min, tree, onSave }) {
 	const [draft, setDraft] = useState(type === "boolean" ? false : value ?? "");
 	const [status, setStatus] = useState("idle"); // idle | saving | saved | error
 	const timerRef = useRef(null);
@@ -31,11 +34,18 @@ export default function VariantGridCell({ value, type, decimal, tree, onSave }) 
 		[]
 	);
 
+	const revert = () => setDraft(lastSavedRef.current ?? (type === "boolean" ? false : ""));
+
 	const commit = async (rawValue) => {
 		let nextValue = rawValue;
 		if (type === "number") {
 			nextValue = rawValue === "" || rawValue === null || rawValue === undefined ? null : Number(rawValue);
 			if (nextValue !== null && Number.isNaN(nextValue)) return;
+			if (nextValue !== null && min !== undefined && nextValue < min) {
+				notifyError(`Value can't be less than ${min}.`);
+				revert();
+				return;
+			}
 			if (nextValue !== null && !decimal) nextValue = Math.round(nextValue);
 		}
 		if (type === "node") {
@@ -51,6 +61,7 @@ export default function VariantGridCell({ value, type, decimal, tree, onSave }) 
 			savedResetRef.current = setTimeout(() => setStatus((s) => (s === "saved" ? "idle" : s)), 1200);
 		} catch (error) {
 			setStatus("error");
+			revert();
 		}
 	};
 
@@ -103,15 +114,19 @@ export default function VariantGridCell({ value, type, decimal, tree, onSave }) 
 		<div className="relative flex items-center">
 			<input
 				type={type === "number" ? "number" : "text"}
+				min={min}
 				value={draft ?? ""}
 				onChange={(e) => {
 					const next = e.target.value;
 					setDraft(next);
-					scheduleCommit(next);
+					if (type !== "number") scheduleCommit(next);
 				}}
 				onBlur={() => {
 					if (timerRef.current) clearTimeout(timerRef.current);
 					commit(draft);
+				}}
+				onKeyDown={(e) => {
+					if (e.key === "Enter") e.currentTarget.blur();
 				}}
 				className="w-full min-w-[110px] border-0 bg-transparent px-2 py-1.5 pr-6 text-sm text-text-dark focus:bg-custom-table-soft-blue focus:outline-none"
 			/>

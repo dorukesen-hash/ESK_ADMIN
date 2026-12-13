@@ -13,14 +13,14 @@ export default function CatalogNodePicker({
 	onChange,
 	excludeIds = [],
 	includeRootOption = false,
-	placeholder = "Seçiniz",
+	placeholder = "Select…",
 }) {
 	const options = flattenTreeForPicker(tree, { excludeIds });
 
 	return (
 		<select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
 			<option value="">{placeholder}</option>
-			{includeRootOption && <option value="__root__">— Üst seviye (kök) —</option>}
+			{includeRootOption && <option value="__root__">— Top level (root) —</option>}
 			{options.map((opt) => (
 				<option key={opt.id} value={opt.id}>
 					{"— ".repeat(opt.depth)}

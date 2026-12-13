@@ -196,7 +196,7 @@ export default function NodeImagesModal({ open, onClose, target, targetId, curre
 				</div>
 
 				<div className="text-sm font-medium">Add images</div>
-				{isLoading && <div className="bg-button-gray p-8 text-center text-sm text-text-light">Loading...</div>}
+				{isLoading && <div className="bg-button-gray p-8 text-center text-sm text-text-light">Loading…</div>}
 				{!isLoading && images.length === 0 && (
 					<div className="bg-button-gray p-8 text-center text-sm text-text-light">No images found</div>
 				)}

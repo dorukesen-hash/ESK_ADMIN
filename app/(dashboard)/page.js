@@ -18,7 +18,7 @@ export default function DashboardPage() {
 				{statsLoading
 					? Array.from({ length: 6 }).map((_, i) => (
 							<div key={i} className="bg-white p-4 shadow-custom">
-								<p className="text-sm text-text-light">Yükleniyor...</p>
+								<p className="text-sm text-text-light">Loading…</p>
 							</div>
 						))
 					: counts.map((c) => (
@@ -35,16 +35,16 @@ export default function DashboardPage() {
 
 			<div className="mt-8 bg-white p-6 shadow-custom">
 				<div className="mb-4 flex items-center justify-between">
-					<p className="font-montserrat text-base font-semibold text-text-dark">Son Talepler</p>
+					<p className="font-montserrat text-base font-semibold text-text-dark">Recent Claims</p>
 					<Link href="/customers/claims" className="text-sm text-custom-blue hover:underline">
-						Tümünü Gör
+						View All
 					</Link>
 				</div>
 
 				{claimsLoading ? (
-					<p className="text-sm text-text-light">Yükleniyor...</p>
+					<p className="text-sm text-text-light">Loading…</p>
 				) : recentClaims.length === 0 ? (
-					<p className="text-sm text-text-light">Henüz talep yok.</p>
+					<p className="text-sm text-text-light">No claims yet.</p>
 				) : (
 					<div className="divide-y divide-border-gray">
 						{recentClaims.map((claim) => (
@@ -57,7 +57,7 @@ export default function DashboardPage() {
 									className={`inline-block h-2 w-2 rounded-full ${
 										claim.read ? "bg-border-gray" : "bg-custom-blue"
 									}`}
-									title={claim.read ? "Okundu" : "Okunmadı"}
+									title={claim.read ? "Read" : "Unread"}
 								/>
 							</div>
 						))}

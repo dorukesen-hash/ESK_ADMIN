@@ -7,11 +7,12 @@ export default function ConfirmDialog({
 	open,
 	onClose,
 	onConfirm,
-	title = "Emin misiniz?",
+	title = "Are you sure?",
 	description,
 	isLoading = false,
-	confirmLabel = "Sil",
+	confirmLabel = "Delete",
 	confirmVariant = "danger",
+	confirmDisabled = false,
 	children,
 }) {
 	return (
@@ -20,9 +21,9 @@ export default function ConfirmDialog({
 			{children && <div className="mt-4">{children}</div>}
 			<div className="mt-6 flex justify-end gap-2">
 				<Button variant="secondary" onClick={onClose} disabled={isLoading}>
-					Vazgeç
+					Cancel
 				</Button>
-				<Button variant={confirmVariant} onClick={onConfirm} isLoading={isLoading}>
+				<Button variant={confirmVariant} onClick={onConfirm} isLoading={isLoading} disabled={confirmDisabled}>
 					{confirmLabel}
 				</Button>
 			</div>

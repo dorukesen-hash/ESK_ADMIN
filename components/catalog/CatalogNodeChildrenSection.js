@@ -24,11 +24,11 @@ export default function CatalogNodeChildrenSection({ nodes, isLoading, onSelect,
 		<div className="mb-6 bg-white shadow-custom">
 			<div className="flex items-center justify-between border-b border-border-gray px-5 py-4">
 				<span className="text-sm font-semibold text-text-dark">
-					Alt Node&apos;lar <span className="font-normal text-text-light">({rows.length})</span>
+					Child Nodes <span className="font-normal text-text-light">({rows.length})</span>
 				</span>
 				<Button onClick={onAdd}>
 					<span className="flex items-center gap-1">
-						<Plus size={16} /> Yeni Node
+						<Plus size={16} /> New Node
 					</span>
 				</Button>
 			</div>
@@ -36,14 +36,14 @@ export default function CatalogNodeChildrenSection({ nodes, isLoading, onSelect,
 				isLoading={isLoading}
 				rows={rows}
 				getRowId={(row) => row.id}
-				emptyMessage="Burada henüz alt node yok."
-				loadingMessage="Yükleniyor..."
-				actionsLabel="İşlemler"
+				emptyMessage="No child nodes here yet."
+				loadingMessage="Loading…"
+				actionsLabel="Actions"
 				onRowClick={(row) => onSelect(row)}
 				columns={[
-					{ key: "name", header: "İsim" },
-					{ key: "childCount", header: "Alt Node", render: (row) => `${row.childCount} alt node` },
-					{ key: "variantCount", header: "Varyant", render: (row) => `${row.variantCount} varyant` },
+					{ key: "name", header: "Name" },
+					{ key: "childCount", header: "Child Nodes", render: (row) => `${row.childCount} child node${row.childCount === 1 ? "" : "s"}` },
+					{ key: "variantCount", header: "Variants", render: (row) => `${row.variantCount} variant${row.variantCount === 1 ? "" : "s"}` },
 				]}
 				actions={(row) => (
 					<div className="flex justify-end gap-3">

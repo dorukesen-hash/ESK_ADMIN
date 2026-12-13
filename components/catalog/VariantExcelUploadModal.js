@@ -28,21 +28,21 @@ export default function VariantExcelUploadModal({ open, onClose, tree, initialNo
 	};
 
 	return (
-		<Modal open={open} onClose={onClose} title="Excel ile Varyant Yükle">
+		<Modal open={open} onClose={onClose} title="Upload Variants from Excel">
 			<form onSubmit={handleSubmit} className="space-y-4">
 				{locked ? (
-					<FormField label="Hedef">
+					<FormField label="Target">
 						<div className="border border-border-gray bg-button-gray px-3 py-2 text-sm text-text-dark">
 							{initialNode.label}
 						</div>
 					</FormField>
 				) : (
-					<FormField label="Hedef Node">
+					<FormField label="Target node">
 						<CatalogNodePicker tree={tree} value={nodeId} onChange={setNodeId} />
 					</FormField>
 				)}
 
-				<FormField label="Excel Dosyası (.xlsx)">
+				<FormField label="Excel file (.xlsx)">
 					<input
 						type="file"
 						accept=".xlsx,.xls"
@@ -53,10 +53,10 @@ export default function VariantExcelUploadModal({ open, onClose, tree, initialNo
 
 				<div className="flex justify-end gap-2 pt-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
-						Vazgeç
+						Cancel
 					</Button>
 					<Button type="submit" isLoading={isLoading} disabled={!file || !nodeId}>
-						Yükle
+						Upload
 					</Button>
 				</div>
 			</form>

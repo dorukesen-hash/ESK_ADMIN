@@ -27,10 +27,10 @@ export default function ShipmentsPage() {
 
 	return (
 		<div>
-			<PageHeader title="Gönderiler" />
+			<PageHeader title="Shipments" />
 
 			<div className="mb-4 flex flex-wrap items-center gap-3">
-				<SearchInput value={search} onChange={handleSearch} placeholder="Ara..." />
+				<SearchInput value={search} onChange={handleSearch} placeholder="Search…" />
 				<select
 					value={searchType}
 					onChange={(e) => {
@@ -39,8 +39,8 @@ export default function ShipmentsPage() {
 					}}
 					className={`${selectClass} max-w-[10rem]`}
 				>
-					<option value="name">Alıcı</option>
-					<option value="trackingnumber">Takip No</option>
+					<option value="name">Recipient</option>
+					<option value="trackingnumber">Tracking number</option>
 				</select>
 			</div>
 
@@ -48,23 +48,23 @@ export default function ShipmentsPage() {
 				isLoading={isLoading}
 				rows={shipments}
 				getRowId={(row) => row.id}
-				emptyMessage="Gönderi bulunamadı"
+				emptyMessage="No shipments found"
 				columns={[
 					{
 						key: "orderNumber",
-						header: "Sipariş No",
+						header: "Order no.",
 						render: (row) => (row.orders?.[0] ? `#${row.orders[0].orderNumber}` : "-"),
 					},
 					{
 						key: "name",
-						header: "Alıcı",
+						header: "Recipient",
 						render: (row) => row.name || row.orders?.[0]?.name || "-",
 					},
-					{ key: "carrier", header: "Kargo Firması", render: (row) => row.carrier?.name ?? "-" },
-					{ key: "tracking", header: "Takip No", render: (row) => row.tracking ?? "-" },
+					{ key: "carrier", header: "Carrier", render: (row) => row.carrier?.name ?? "-" },
+					{ key: "tracking", header: "Tracking number", render: (row) => row.tracking ?? "-" },
 					{
 						key: "note",
-						header: "Not",
+						header: "Note",
 						render: (row) => row.extra_informations?.adminNote || "-",
 					},
 				]}
@@ -72,6 +72,7 @@ export default function ShipmentsPage() {
 					<button
 						type="button"
 						onClick={() => setSelectedShipmentId(row.id)}
+						aria-label="View shipment"
 						className="text-text-light hover:text-custom-blue"
 					>
 						<Eye size={16} />
