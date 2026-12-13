@@ -30,26 +30,26 @@ export default function ClaimsPage() {
 	const handleDelete = async () => {
 		try {
 			await deleteClaim.mutateAsync(deletingClaim.id);
-			notifySuccess("Talep silindi.");
+			notifySuccess("Claim deleted.");
 			setDeletingClaim(null);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Silme başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't delete.");
 		}
 	};
 
 	return (
 		<div>
-			<PageHeader title="Müşteri Talepleri" />
+			<PageHeader title="Customer Claims" />
 
 			<div className="mb-4">
-				<SearchInput value={search} onChange={handleSearch} placeholder="Talep ara..." />
+				<SearchInput value={search} onChange={handleSearch} placeholder="Search claims…" />
 			</div>
 
 			<DataTable
 				isLoading={isLoading}
 				rows={claims}
 				getRowId={(row) => row.id}
-				emptyMessage="Talep bulunamadı"
+				emptyMessage="No claims found"
 				columns={[
 					{
 						key: "read",
@@ -57,18 +57,18 @@ export default function ClaimsPage() {
 						render: (row) => (
 							<span
 								className={`inline-block h-2 w-2 rounded-full ${row.read ? "bg-border-gray" : "bg-custom-blue"}`}
-								title={row.read ? "Okundu" : "Okunmadı"}
+								title={row.read ? "Read" : "Unread"}
 							/>
 						),
 					},
-					{ key: "contactName", header: "İletişim", render: (row) => row.contactName || "-" },
-					{ key: "companyName", header: "Firma", render: (row) => row.companyName || "-" },
-					{ key: "email", header: "E-posta" },
-					{ key: "orderNo", header: "Sipariş No", render: (row) => row.orderNo || "-" },
+					{ key: "contactName", header: "Contact", render: (row) => row.contactName || "-" },
+					{ key: "companyName", header: "Company", render: (row) => row.companyName || "-" },
+					{ key: "email", header: "Email" },
+					{ key: "orderNo", header: "Order No.", render: (row) => row.orderNo || "-" },
 					{
 						key: "createdAt",
-						header: "Tarih",
-						render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleDateString("tr-TR") : "-"),
+						header: "Date",
+						render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-US") : "-"),
 					},
 				]}
 				actions={(row) => (
@@ -99,8 +99,8 @@ export default function ClaimsPage() {
 				open={Boolean(deletingClaim)}
 				onClose={() => setDeletingClaim(null)}
 				onConfirm={handleDelete}
-				title="Talebi sil"
-				description={`"${deletingClaim?.contactName || "Bu"}" talebini silmek istediğinize emin misiniz?`}
+				title="Delete claim"
+				description={`Delete the claim from "${deletingClaim?.contactName || "this contact"}"?`}
 				isLoading={deleteClaim.isPending}
 			/>
 		</div>

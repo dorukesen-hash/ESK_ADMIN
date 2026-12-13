@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
@@ -12,25 +12,25 @@ import PricingHistorySection from "@/components/customers/PricingHistorySection"
 import { useCustomerDetail } from "@/hooks/customers/useCustomerDetail";
 
 const ORDER_STATUS_LABELS = {
-	1: "Yeni",
-	2: "İşlemde",
-	3: "Tamamlandı",
-	4: "Beklemede",
-	5: "İptal",
-	6: "İade",
+	1: "Pending",
+	2: "In Progress",
+	3: "Completed",
+	4: "On Hold",
+	5: "Cancelled",
+	6: "Refunded",
 };
 
 export default function CustomerDetailPage({ params }) {
-	const { id } = params;
+	const { id } = use(params);
 	const { data, isLoading } = useCustomerDetail(id);
 	const [selectedOrderId, setSelectedOrderId] = useState(null);
 
 	if (isLoading) {
-		return <p className="text-sm text-text-light">Yükleniyor...</p>;
+		return <p className="text-sm text-text-light">Loading…</p>;
 	}
 
 	if (!data) {
-		return <p className="text-sm text-text-light">Müşteri bulunamadı.</p>;
+		return <p className="text-sm text-text-light">Customer not found.</p>;
 	}
 
 	const { customer, orders } = data;
@@ -39,10 +39,10 @@ export default function CustomerDetailPage({ params }) {
 	return (
 		<div>
 			<Link href="/customers" className="mb-4 flex items-center gap-1 text-sm text-text-light hover:text-text-dark">
-				<ArrowLeft size={16} /> Müşterilere dön
+				<ArrowLeft size={16} /> Back to customers
 			</Link>
 
-			<PageHeader title={`${customer.name ?? ""} ${customer.surname ?? ""}`.trim() || "Müşteri"} />
+			<PageHeader title={`${customer.name ?? ""} ${customer.surname ?? ""}`.trim() || "Customer"} />
 
 			<div className="grid grid-cols-1 gap-6 tablet:grid-cols-2">
 				<section className="border border-border-gray p-4">
@@ -54,9 +54,9 @@ export default function CustomerDetailPage({ params }) {
 				</section>
 
 				<section className="border border-border-gray p-4">
-					<h3 className="mb-2 font-medium text-text-dark">Sipariş Geçmişi</h3>
+					<h3 className="mb-2 font-medium text-text-dark">Order History</h3>
 					{orders.length === 0 ? (
-						<p className="text-sm text-text-light">Sipariş bulunamadı.</p>
+						<p className="text-sm text-text-light">No orders yet.</p>
 					) : (
 						<table className="w-full text-sm">
 							<tbody>
@@ -68,7 +68,7 @@ export default function CustomerDetailPage({ params }) {
 									>
 										<td className="py-2">#{order.orderNumber}</td>
 										<td className="py-2 text-text-light">
-											{new Date(order.createdAt).toLocaleDateString("tr-TR")}
+											{new Date(order.createdAt).toLocaleDateString("en-US")}
 										</td>
 										<td className="py-2 text-text-light">
 											{ORDER_STATUS_LABELS[order.orderstatusId] ?? "-"}

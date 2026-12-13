@@ -39,35 +39,35 @@ export default function DiscountCodesPage() {
 		try {
 			if (editingItem) {
 				await updateItem.mutateAsync({ id: editingItem.id, ...values });
-				notifySuccess("Güncellendi.");
+				notifySuccess("Updated.");
 			} else {
 				await createItem.mutateAsync(values);
-				notifySuccess("Eklendi.");
+				notifySuccess("Added.");
 			}
 			setFormOpen(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "İşlem başarısız.");
+			notifyError(error?.response?.data?.message || "Something went wrong.");
 		}
 	};
 
 	const handleDelete = async () => {
 		try {
 			await deleteItem.mutateAsync(deletingItem.id);
-			notifySuccess("Silindi.");
+			notifySuccess("Deleted.");
 			setDeletingItem(null);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Silme başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't delete.");
 		}
 	};
 
 	return (
 		<div>
 			<PageHeader
-				title="İndirim Kodları"
+				title="Discount Codes"
 				action={
 					<Button onClick={openCreate}>
 						<span className="flex items-center gap-1">
-							<Plus size={16} /> Yeni İndirim Kodu
+							<Plus size={16} /> New Discount Code
 						</span>
 					</Button>
 				}
@@ -77,30 +77,30 @@ export default function DiscountCodesPage() {
 				isLoading={isLoading}
 				rows={codes}
 				getRowId={(row) => row.id}
-				emptyMessage="İndirim kodu bulunamadı"
+				emptyMessage="No discount codes found"
 				columns={[
-					{ key: "code", header: "Kod" },
+					{ key: "code", header: "Code" },
 					{
 						key: "value",
-						header: "İndirim",
+						header: "Discount",
 						render: (row) => (row.type === "fixed" ? `$${row.value}` : `%${row.value}`),
 					},
 					{
 						key: "usage",
-						header: "Kullanım",
+						header: "Usage",
 						render: (row) => `${row.timesUsed}${row.maxUses != null ? ` / ${row.maxUses}` : ""}`,
 					},
 					{
 						key: "firstOrderOnly",
-						header: "Otomatik (İlk Sipariş)",
-						render: (row) => (row.firstOrderOnly ? "Evet" : "-"),
+						header: "Automatic (first order)",
+						render: (row) => (row.firstOrderOnly ? "Yes" : "-"),
 					},
 					{
 						key: "isActive",
-						header: "Durum",
+						header: "Status",
 						render: (row) => (
 							<span className={row.isActive ? "text-custom-button-green" : "text-text-light"}>
-								{row.isActive ? "Aktif" : "Pasif"}
+								{row.isActive ? "Active" : "Inactive"}
 							</span>
 						),
 					},
@@ -133,8 +133,8 @@ export default function DiscountCodesPage() {
 				open={Boolean(deletingItem)}
 				onClose={() => setDeletingItem(null)}
 				onConfirm={handleDelete}
-				title="İndirim kodunu sil"
-				description="Bu indirim kodunu silmek istediğinize emin misiniz?"
+				title="Delete discount code"
+				description="Delete this discount code?"
 				isLoading={deleteItem.isPending}
 			/>
 		</div>

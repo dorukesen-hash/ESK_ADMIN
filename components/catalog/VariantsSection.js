@@ -43,7 +43,7 @@ export default function VariantsSection({
 				rows={variants}
 				getRowId={(row) => row.id}
 				emptyMessage="No variants are directly attached here."
-				loadingMessage="Loading..."
+				loadingMessage="Loading…"
 				actionsLabel="Actions"
 				onRowClick={(row) => onEdit(row)}
 				columns={[

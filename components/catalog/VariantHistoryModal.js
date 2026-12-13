@@ -24,7 +24,7 @@ export default function VariantHistoryModal({ open, onClose, variant }) {
 
 	return (
 		<Modal open={open} onClose={onClose} title={variant ? `History — ${variant.title}` : "History"} maxWidth="max-w-2xl">
-			{isLoading && <div className="p-4 text-center text-sm text-text-light">Loading...</div>}
+			{isLoading && <div className="p-4 text-center text-sm text-text-light">Loading…</div>}
 			{!isLoading && logs.length === 0 && (
 				<div className="p-4 text-center text-sm text-text-light">No changes recorded yet.</div>
 			)}

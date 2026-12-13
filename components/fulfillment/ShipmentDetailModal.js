@@ -34,16 +34,16 @@ export default function ShipmentDetailModal({ shipmentId, onClose }) {
 				adminNote,
 				shipmentstatusId: shipmentstatusId ? Number(shipmentstatusId) : null,
 			});
-			notifySuccess("Gönderi güncellendi.");
+			notifySuccess("Shipment updated.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Güncelleme başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't update.");
 		}
 	};
 
 	return (
-		<Modal open={Boolean(shipmentId)} onClose={onClose} title="Gönderi Detayı">
+		<Modal open={Boolean(shipmentId)} onClose={onClose} title="Shipment details">
 			{isLoading || !shipment ? (
-				<p className="text-sm text-text-light">Yükleniyor...</p>
+				<p className="text-sm text-text-light">Loading…</p>
 			) : (
 				<div className="space-y-4">
 					<div className="text-sm">
@@ -54,16 +54,16 @@ export default function ShipmentDetailModal({ shipmentId, onClose }) {
 						<p className="text-text-light">
 							{shipment.city}, {shipment.state} {shipment.zip}
 						</p>
-						<p className="mt-2 text-text-light">Kargo Firması: {shipment.carrier?.name ?? "-"}</p>
+						<p className="mt-2 text-text-light">Carrier: {shipment.carrier?.name ?? "-"}</p>
 					</div>
 
-					<FormField label="Takip Numarası">
+					<FormField label="Tracking number">
 						<input value={tracking} onChange={(e) => setTracking(e.target.value)} className={inputClass} />
 					</FormField>
 
-					<FormField label="Kargo Durumu">
+					<FormField label="Shipping status">
 						<select value={shipmentstatusId} onChange={(e) => setShipmentstatusId(e.target.value)} className={selectClass}>
-							<option value="">Belirtilmedi</option>
+							<option value="">Not set</option>
 							{statuses.map((s) => (
 								<option key={s.id} value={s.id}>
 									{s.name}
@@ -72,7 +72,7 @@ export default function ShipmentDetailModal({ shipmentId, onClose }) {
 						</select>
 					</FormField>
 
-					<FormField label="Not">
+					<FormField label="Note">
 						<textarea
 							value={adminNote}
 							onChange={(e) => setAdminNote(e.target.value)}
@@ -83,10 +83,10 @@ export default function ShipmentDetailModal({ shipmentId, onClose }) {
 
 					<div className="flex justify-end gap-2 pt-2">
 						<Button type="button" variant="secondary" onClick={onClose}>
-							Kapat
+							Close
 						</Button>
 						<Button onClick={handleSave} isLoading={updateShipment.isPending}>
-							Kaydet
+							Save
 						</Button>
 					</div>
 				</div>

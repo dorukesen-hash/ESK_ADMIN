@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Plus } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchInput from "@/components/ui/SearchInput";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import Button from "@/components/ui/Button";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { selectClass, inputClass } from "@/components/ui/FormField";
 import OrderDetailModal from "@/components/orders/OrderDetailModal";
 import ManualOrderFormModal from "@/components/orders/ManualOrderFormModal";
@@ -25,6 +26,8 @@ const STATUS_OPTIONS = ["Pending", "In Progress", "Completed", "On Hold", "Cance
 // than a few days are easy to lose track of otherwise.
 const STALE_DAYS = 3;
 const STALE_STATUS_IDS = [1, 2];
+const CANCELLED_STATUS_ID = 5;
+const REFUNDED_STATUS_ID = 6;
 const isStale = (row) =>
 	STALE_STATUS_IDS.includes(row.orderstatusId) &&
 	row.createdAt &&
@@ -42,8 +45,15 @@ export default function OrdersPage() {
 	const [selectedIds, setSelectedIds] = useState([]);
 	const [bulkStatusId, setBulkStatusId] = useState("");
 	const [showManualOrder, setShowManualOrder] = useState(false);
+	const [confirmingBulk, setConfirmingBulk] = useState(false);
+	const [bulkSkipped, setBulkSkipped] = useState([]);
 
-	const { data, isLoading } = useOrders({
+	// A selection made on another page/filter is invisible - never let a bulk action hit it.
+	useEffect(() => {
+		setSelectedIds([]);
+	}, [page, search, searchType, status, dateFrom, dateTo, sortState]);
+
+	const { data, isLoading, isError, refetch } = useOrders({
 		page,
 		search,
 		searchType,
@@ -79,16 +89,22 @@ export default function OrdersPage() {
 			const updatedCount = res.data?.updated?.length ?? 0;
 			const skipped = res.data?.skipped ?? [];
 			if (skipped.length > 0) {
-				notifyError(`${updatedCount} sipariş güncellendi, ${skipped.length} sipariş atlandı: ${skipped[0].reason}`);
+				notifyError(`Orders updated: ${updatedCount}. Orders skipped: ${skipped.length}.`);
 			} else {
-				notifySuccess(`${updatedCount} sipariş güncellendi.`);
+				notifySuccess(`Orders updated: ${updatedCount}.`);
 			}
+			setBulkSkipped(
+				skipped.map((s) => ({ ...s, orderNumber: orders.find((o) => o.id === s.id)?.orderNumber ?? s.id }))
+			);
 			setSelectedIds([]);
 			setBulkStatusId("");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Toplu güncelleme başarısız.");
+			notifyError(error?.response?.data?.message || "Bulk update failed.");
 		}
+		setConfirmingBulk(false);
 	};
+
+	const bulkStatusName = statuses.find((s) => String(s.id) === bulkStatusId)?.name ?? "";
 
 	const handleExport = async () => {
 		try {
@@ -102,24 +118,24 @@ export default function OrdersPage() {
 			a.remove();
 			URL.revokeObjectURL(url);
 		} catch (error) {
-			notifyError("Dışa aktarma başarısız.");
+			notifyError("Export failed.");
 		}
 	};
 
 	return (
 		<div>
 			<PageHeader
-				title="Siparişler"
+				title="Orders"
 				action={
 					<div className="flex gap-2">
 						<Button variant="secondary" onClick={handleExport} isLoading={exportOrders.isPending}>
 							<span className="flex items-center gap-1">
-								<Download size={16} /> Dışa Aktar
+								<Download size={16} /> Export
 							</span>
 						</Button>
 						<Button onClick={() => setShowManualOrder(true)}>
 							<span className="flex items-center gap-1">
-								<Plus size={16} /> Yeni Sipariş
+								<Plus size={16} /> New order
 							</span>
 						</Button>
 					</div>
@@ -127,7 +143,7 @@ export default function OrdersPage() {
 			/>
 
 			<div className="mb-4 flex flex-wrap items-center gap-3">
-				<SearchInput value={search} onChange={handleSearch} placeholder="Ara..." />
+				<SearchInput value={search} onChange={handleSearch} placeholder="Search…" />
 				<select
 					value={searchType}
 					onChange={(e) => {
@@ -136,10 +152,10 @@ export default function OrdersPage() {
 					}}
 					className={`${selectClass} max-w-[10rem]`}
 				>
-					<option value="recipientname">Alıcı Adı</option>
-					<option value="ordernumber">Sipariş No</option>
-					<option value="email">E-posta</option>
-					<option value="phone">Telefon</option>
+					<option value="recipientname">Recipient name</option>
+					<option value="ordernumber">Order no.</option>
+					<option value="email">Email</option>
+					<option value="phone">Phone</option>
 				</select>
 				<select
 					value={status}
@@ -149,7 +165,7 @@ export default function OrdersPage() {
 					}}
 					className={`${selectClass} max-w-[10rem]`}
 				>
-					<option value="">Tüm Durumlar</option>
+					<option value="">All statuses</option>
 					{STATUS_OPTIONS.map((s) => (
 						<option key={s} value={s}>
 							{s}
@@ -159,6 +175,7 @@ export default function OrdersPage() {
 				<input
 					type="date"
 					value={dateFrom}
+					aria-label="From date"
 					onChange={(e) => {
 						setDateFrom(e.target.value);
 						setPage(0);
@@ -169,6 +186,7 @@ export default function OrdersPage() {
 				<input
 					type="date"
 					value={dateTo}
+					aria-label="To date"
 					onChange={(e) => {
 						setDateTo(e.target.value);
 						setPage(0);
@@ -179,29 +197,52 @@ export default function OrdersPage() {
 
 			{selectedIds.length > 0 && (
 				<div className="mb-4 flex items-center gap-3 bg-custom-table-soft-blue p-3">
-					<span className="text-sm text-text-dark">{selectedIds.length} sipariş seçildi</span>
+					<span className="text-sm text-text-dark">Orders selected: {selectedIds.length}</span>
 					<select value={bulkStatusId} onChange={(e) => setBulkStatusId(e.target.value)} className={`${selectClass} max-w-[10rem]`}>
-						<option value="">Durum seçin</option>
-						{statuses.map((s) => (
-							<option key={s.id} value={s.id}>
-								{s.name}
-							</option>
-						))}
+						<option value="">Select status…</option>
+						{/* Refunded is only ever set by the refund actions. */}
+						{statuses
+							.filter((s) => s.id !== REFUNDED_STATUS_ID)
+							.map((s) => (
+								<option key={s.id} value={s.id}>
+									{s.name}
+								</option>
+							))}
 					</select>
-					<Button onClick={handleBulkApply} isLoading={bulkUpdate.isPending} disabled={!bulkStatusId}>
-						Uygula
+					<Button onClick={() => setConfirmingBulk(true)} isLoading={bulkUpdate.isPending} disabled={!bulkStatusId}>
+						Apply
 					</Button>
 					<button type="button" onClick={() => setSelectedIds([])} className="text-sm text-text-light hover:underline">
-						Seçimi Temizle
+						Clear selection
 					</button>
+				</div>
+			)}
+
+			{bulkSkipped.length > 0 && (
+				<div className="mb-4 border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+					<div className="flex items-center justify-between">
+						<span className="font-medium">Orders skipped: {bulkSkipped.length}</span>
+						<button type="button" onClick={() => setBulkSkipped([])} className="hover:underline">
+							Close
+						</button>
+					</div>
+					<ul className="mt-1 list-disc pl-5">
+						{bulkSkipped.map((s) => (
+							<li key={s.id}>
+								#{s.orderNumber}: {s.reason}
+							</li>
+						))}
+					</ul>
 				</div>
 			)}
 
 			<DataTable
 				isLoading={isLoading}
+				isError={isError}
+				onRetry={() => refetch()}
 				rows={orders}
 				getRowId={(row) => row.id}
-				emptyMessage="Sipariş bulunamadı"
+				emptyMessage="No orders found"
 				sortState={sortState}
 				onRowClick={(row) => setSelectedOrderId(row.id)}
 				onSortChange={(next) => {
@@ -214,6 +255,7 @@ export default function OrdersPage() {
 						header: (
 							<input
 								type="checkbox"
+								aria-label="Select all orders"
 								checked={orders.length > 0 && selectedIds.length === orders.length}
 								onChange={toggleSelectAll}
 							/>
@@ -229,13 +271,13 @@ export default function OrdersPage() {
 					},
 					{
 						key: "orderNumber",
-						header: "Sipariş No",
+						header: "Order no.",
 						sortable: true,
 						render: (row) => (
 							<span className="flex items-center gap-2">
 								{isStale(row) && (
 									<span
-										title={`${STALE_DAYS} günden fazla süredir bekliyor`}
+										title={`Waiting for more than ${STALE_DAYS} days`}
 										className="inline-block h-2 w-2 rounded-full bg-red-500"
 									/>
 								)}
@@ -243,19 +285,32 @@ export default function OrdersPage() {
 							</span>
 						),
 					},
-					{ key: "name", header: "Alıcı" },
-					{ key: "status", header: "Durum", render: (row) => row.orderstatus?.name ?? "-" },
-					{ key: "price", header: "Tutar", sortable: true, render: (row) => `$${row.price ?? "0"}` },
+					{ key: "name", header: "Recipient" },
+					{ key: "status", header: "Status", render: (row) => row.orderstatus?.name ?? "-" },
+					{ key: "price", header: "Amount", sortable: true, render: (row) => `$${row.price ?? "0"}` },
 					{
 						key: "createdAt",
-						header: "Tarih",
+						header: "Date",
 						sortable: true,
-						render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleDateString("tr-TR") : "-"),
+						render: (row) => (row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-US") : "-"),
 					},
 				]}
 			/>
 
 			<Pagination page={page + 1} totalPages={totalPages} onPageChange={(p) => setPage(p - 1)} />
+
+			<ConfirmDialog
+				open={confirmingBulk}
+				onClose={() => setConfirmingBulk(false)}
+				onConfirm={handleBulkApply}
+				title="Bulk status change"
+				description={`The status of ${selectedIds.length} ${selectedIds.length === 1 ? "order" : "orders"} will change to "${bulkStatusName}".${
+					Number(bulkStatusId) === CANCELLED_STATUS_ID ? " Cancelling puts the stock back." : ""
+				}`}
+				confirmLabel={`Update ${selectedIds.length} ${selectedIds.length === 1 ? "order" : "orders"}`}
+				confirmVariant={Number(bulkStatusId) === CANCELLED_STATUS_ID ? "danger" : "primary"}
+				isLoading={bulkUpdate.isPending}
+			/>
 
 			<OrderDetailModal orderId={selectedOrderId} onClose={() => setSelectedOrderId(null)} />
 			<ManualOrderFormModal open={showManualOrder} onClose={() => setShowManualOrder(false)} />

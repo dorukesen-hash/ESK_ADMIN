@@ -12,7 +12,7 @@ export default function CustomersPage() {
 	const router = useRouter();
 	const [page, setPage] = useState(0);
 	const [search, setSearch] = useState("");
-	const { data, isLoading } = useCustomers({ page, search });
+	const { data, isLoading, isError, refetch } = useCustomers({ page, search });
 
 	const customers = data?.rows ?? [];
 	const totalPages = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1;
@@ -24,33 +24,35 @@ export default function CustomersPage() {
 
 	return (
 		<div>
-			<PageHeader title="Müşteriler" />
+			<PageHeader title="Customers" />
 
 			<div className="mb-4">
-				<SearchInput value={search} onChange={handleSearch} placeholder="İsim, e-posta veya telefon ara..." />
+				<SearchInput value={search} onChange={handleSearch} placeholder="Search by name, email or phone…" />
 			</div>
 
 			<DataTable
 				isLoading={isLoading}
+				isError={isError}
+				onRetry={() => refetch()}
 				rows={customers}
 				getRowId={(row) => row.id}
-				emptyMessage="Müşteri bulunamadı"
+				emptyMessage="No customers found"
 				onRowClick={(row) => router.push(`/customers/${row.id}`)}
 				columns={[
 					{
 						key: "name",
-						header: "Ad Soyad",
+						header: "Name",
 						render: (row) => `${row.name ?? ""} ${row.surname ?? ""}`.trim() || "-",
 					},
-					{ key: "email", header: "E-posta", render: (row) => row.email ?? "-" },
-					{ key: "phone", header: "Telefon", render: (row) => row.phone ?? "-" },
-					{ key: "city", header: "Şehir", render: (row) => row.city ?? "-" },
+					{ key: "email", header: "Email", render: (row) => row.email ?? "-" },
+					{ key: "phone", header: "Phone", render: (row) => row.phone ?? "-" },
+					{ key: "city", header: "City", render: (row) => row.city ?? "-" },
 					{
 						key: "isActive",
-						header: "Durum",
+						header: "Status",
 						render: (row) => (
 							<span className={row.isActive ? "text-custom-button-green" : "text-text-light"}>
-								{row.isActive ? "Aktif" : "Pasif"}
+								{row.isActive ? "Active" : "Inactive"}
 							</span>
 						),
 					},

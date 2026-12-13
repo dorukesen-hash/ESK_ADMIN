@@ -26,7 +26,7 @@ export default function AuthGuard({ children }) {
 	if (isLoading || isError || !isAuthorized) {
 		return (
 			<div className="flex min-h-screen items-center justify-center bg-button-gray">
-				<p className="text-sm text-text-light">Yükleniyor...</p>
+				<p className="text-sm text-text-light">Loading…</p>
 			</div>
 		);
 	}

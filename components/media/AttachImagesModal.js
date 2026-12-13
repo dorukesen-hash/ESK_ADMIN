@@ -11,8 +11,8 @@ import { useAttachImages } from "@/hooks/media/useImages";
 import { notifySuccess, notifyError } from "@/lib/toast";
 
 const TARGET_LABELS = {
-	node: "Katalog Node",
-	variant: "Varyant",
+	node: "Catalog node",
+	variant: "Variant",
 };
 
 export default function AttachImagesModal({ open, onClose, imageIds, onDone }) {
@@ -36,21 +36,21 @@ export default function AttachImagesModal({ open, onClose, imageIds, onDone }) {
 		if (!resolvedTargetId) return;
 		try {
 			await attachImages.mutateAsync({ ids: imageIds, target, targetId: resolvedTargetId });
-			notifySuccess("Görseller atandı.");
+			notifySuccess("Images attached.");
 			onDone();
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Atama başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't attach images.");
 		}
 	};
 
 	return (
-		<Modal open={open} onClose={onClose} title="Görselleri Ata">
+		<Modal open={open} onClose={onClose} title="Attach Images">
 			<form onSubmit={handleSubmit} className="space-y-4">
 				<p className="text-sm text-text-light">
-					{imageIds.length} görsel seçili. Bu işlem, hedefin mevcut görsellerinin yerini alır.
+					{imageIds.length} {imageIds.length === 1 ? "image" : "images"} selected. This replaces the target&apos;s current images.
 				</p>
 
-				<FormField label="Hedef Tipi">
+				<FormField label="Target type">
 					<select value={target} onChange={(e) => changeTarget(e.target.value)} className={selectClass}>
 						{Object.entries(TARGET_LABELS).map(([value, label]) => (
 							<option key={value} value={value}>
@@ -61,7 +61,7 @@ export default function AttachImagesModal({ open, onClose, imageIds, onDone }) {
 				</FormField>
 
 				{target === "variant" ? (
-					<FormField label="Varyant">
+					<FormField label="Variant">
 						{selectedVariant ? (
 							<div className="flex items-center justify-between border border-border-gray px-3 py-2 text-sm text-text-dark">
 								<span>
@@ -72,7 +72,7 @@ export default function AttachImagesModal({ open, onClose, imageIds, onDone }) {
 									onClick={() => setSelectedVariant(null)}
 									className="text-text-light hover:text-red-600"
 								>
-									Değiştir
+									Change
 								</button>
 							</div>
 						) : (
@@ -80,17 +80,17 @@ export default function AttachImagesModal({ open, onClose, imageIds, onDone }) {
 						)}
 					</FormField>
 				) : (
-					<FormField label="Katalog Node">
+					<FormField label="Catalog node">
 						<CatalogNodePicker tree={tree} value={targetId} onChange={setTargetId} />
 					</FormField>
 				)}
 
 				<div className="flex justify-end gap-2 pt-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
-						Vazgeç
+						Cancel
 					</Button>
 					<Button type="submit" isLoading={attachImages.isPending} disabled={!resolvedTargetId}>
-						Ata
+						Attach
 					</Button>
 				</div>
 			</form>

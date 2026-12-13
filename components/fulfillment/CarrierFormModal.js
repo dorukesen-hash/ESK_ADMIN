@@ -9,7 +9,7 @@ import Button from "@/components/ui/Button";
 import FormField, { inputClass } from "@/components/ui/FormField";
 
 const schema = yup.object({
-	name: yup.string().required("İsim zorunlu"),
+	name: yup.string().required("Name is required"),
 	vkn: yup.string().nullable(),
 });
 
@@ -29,20 +29,20 @@ export default function CarrierFormModal({ open, onClose, initialValues, onSubmi
 	}, [open, initialValues, reset]);
 
 	return (
-		<Modal open={open} onClose={onClose} title={isEdit ? "Kargo Firmasını Düzenle" : "Yeni Kargo Firması"} maxWidth="max-w-sm">
+		<Modal open={open} onClose={onClose} title={isEdit ? "Edit carrier" : "New carrier"} maxWidth="max-w-sm">
 			<form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-				<FormField label="İsim" error={errors.name}>
+				<FormField label="Name" error={errors.name}>
 					<input {...register("name")} className={inputClass} autoFocus />
 				</FormField>
-				<FormField label="VKN" error={errors.vkn}>
+				<FormField label="Tax ID" error={errors.vkn}>
 					<input {...register("vkn")} className={inputClass} />
 				</FormField>
 				<div className="flex justify-end gap-2 pt-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
-						Vazgeç
+						Cancel
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Kaydet
+						Save
 					</Button>
 				</div>
 			</form>

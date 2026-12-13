@@ -19,29 +19,33 @@ export default function SpecialPricesSection({ userId }) {
 
 	const handleAdd = async () => {
 		if (!pickedVariant || !price) return;
+		if (!(parseFloat(price) > 0)) {
+			notifyError("Special price must be greater than 0.");
+			return;
+		}
 		try {
 			await upsert.mutateAsync({ userId, variantId: pickedVariant.id, price: parseFloat(price) });
-			notifySuccess("Özel fiyat kaydedildi.");
+			notifySuccess("Special price saved.");
 			setPickedVariant(null);
 			setPrice("");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Kaydedilemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't save.");
 		}
 	};
 
 	const handleDelete = async (id) => {
 		try {
 			await remove.mutateAsync({ id, userId });
-			notifySuccess("Özel fiyat kaldırıldı.");
+			notifySuccess("Special price removed.");
 			setDeletingId(null);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Kaldırılamadı.");
+			notifyError(error?.response?.data?.message || "Couldn't remove.");
 		}
 	};
 
 	return (
 		<div>
-			<h3 className="mb-2 font-medium text-text-dark">Ürün Bazlı Özel Fiyat</h3>
+			<h3 className="mb-2 font-medium text-text-dark">Special Prices by Product</h3>
 
 			<div className="mb-3 flex flex-wrap items-start gap-2">
 				<div className="min-w-[240px] flex-1">
@@ -58,34 +62,35 @@ export default function SpecialPricesSection({ userId }) {
 						<VariantPicker
 							onSelect={setPickedVariant}
 							excludeIds={overrides.map((o) => o.variantId)}
-							placeholder="Ürün ara..."
+							placeholder="Search products…"
 						/>
 					)}
 				</div>
 				<input
 					type="number"
 					step="0.01"
+					min="0.01"
 					value={price}
 					onChange={(e) => setPrice(e.target.value)}
-					placeholder="Fiyat"
+					placeholder="Price"
 					className={`${inputClass} w-28`}
 				/>
 				<Button type="button" onClick={handleAdd} isLoading={upsert.isPending} disabled={!pickedVariant || !price}>
-					Ekle
+					Add
 				</Button>
 			</div>
 
 			{isLoading ? (
-				<p className="text-sm text-text-light">Yükleniyor...</p>
+				<p className="text-sm text-text-light">Loading…</p>
 			) : overrides.length === 0 ? (
-				<p className="text-sm text-text-light">Özel fiyat tanımlanmamış.</p>
+				<p className="text-sm text-text-light">No special prices set.</p>
 			) : (
 				<table className="w-full text-sm">
 					<tbody>
 						{overrides.map((o) => (
 							<tr key={o.id} className="border-b border-border-gray">
 								<td className="py-2">
-									{o.variant?.title ?? `Varyant #${o.variantId}`}{" "}
+									{o.variant?.title ?? `Variant #${o.variantId}`}{" "}
 									<span className="text-text-light">({o.variant?.sku})</span>
 								</td>
 								<td className="py-2 text-right font-medium">${parseFloat(o.price).toFixed(2)}</td>
@@ -108,8 +113,8 @@ export default function SpecialPricesSection({ userId }) {
 				open={Boolean(deletingId)}
 				onClose={() => setDeletingId(null)}
 				onConfirm={() => handleDelete(deletingId)}
-				title="Özel fiyatı kaldır"
-				description="Bu ürün için özel fiyatı kaldırmak istediğinize emin misiniz?"
+				title="Remove special price"
+				description="Remove the special price for this product?"
 				isLoading={remove.isPending}
 			/>
 		</div>

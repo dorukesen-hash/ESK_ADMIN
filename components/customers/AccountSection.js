@@ -9,10 +9,10 @@ import { useUpdateUserAccount, useSendPasswordReset } from "@/hooks/customers/us
 import { notifySuccess, notifyError } from "@/lib/toast";
 
 const FIELDS = [
-	{ name: "name", label: "İsim" },
-	{ name: "surname", label: "Soyisim" },
-	{ name: "email", label: "E-posta" },
-	{ name: "phone", label: "Telefon" },
+	{ name: "name", label: "First name" },
+	{ name: "surname", label: "Last name" },
+	{ name: "email", label: "Email" },
+	{ name: "phone", label: "Phone" },
 ];
 
 export default function AccountSection({ customerId, user }) {
@@ -40,6 +40,11 @@ export default function AccountSection({ customerId, user }) {
 	if (!user) return null;
 
 	const doSave = async () => {
+		const discount = form.discountPercent === "" ? null : parseFloat(form.discountPercent);
+		if (discount !== null && !(discount >= 0 && discount <= 100)) {
+			notifyError("General discount must be between 0 and 100.");
+			return;
+		}
 		try {
 			await updateAccount.mutateAsync({
 				userId: user.id,
@@ -49,12 +54,12 @@ export default function AccountSection({ customerId, user }) {
 				phone: form.phone,
 				isActive: form.isActive,
 				isAdmin: form.isAdmin,
-				discountPercent: form.discountPercent === "" ? null : parseFloat(form.discountPercent),
+				discountPercent: discount,
 			});
-			notifySuccess("Hesap güncellendi.");
+			notifySuccess("Account updated.");
 			setConfirmingGrant(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Güncellenemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't update.");
 		}
 	};
 
@@ -72,15 +77,15 @@ export default function AccountSection({ customerId, user }) {
 	const handleSendReset = async () => {
 		try {
 			await sendReset.mutateAsync(user.id);
-			notifySuccess("Şifre sıfırlama linki gönderildi.");
+			notifySuccess("Password reset link sent.");
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Gönderilemedi.");
+			notifyError(error?.response?.data?.message || "Couldn't send.");
 		}
 	};
 
 	return (
 		<div>
-			<h3 className="mb-2 font-medium text-text-dark">Hesap</h3>
+			<h3 className="mb-2 font-medium text-text-dark">Account</h3>
 			<div className="grid grid-cols-2 gap-3">
 				{FIELDS.map((f) => (
 					<FormField key={f.name} label={f.label}>
@@ -91,7 +96,7 @@ export default function AccountSection({ customerId, user }) {
 						/>
 					</FormField>
 				))}
-				<FormField label="Genel İndirim (%)">
+				<FormField label="General discount (%)">
 					<input
 						type="number"
 						step="0.01"
@@ -109,7 +114,7 @@ export default function AccountSection({ customerId, user }) {
 						onChange={(e) => setForm((prev) => ({ ...prev, isActive: e.target.checked }))}
 						className={checkboxClass}
 					/>
-					Hesap aktif
+					Account active
 				</label>
 				<label className="mt-6 flex items-center gap-2 text-sm text-text-dark">
 					<input
@@ -118,18 +123,18 @@ export default function AccountSection({ customerId, user }) {
 						onChange={(e) => setForm((prev) => ({ ...prev, isAdmin: e.target.checked }))}
 						className={checkboxClass}
 					/>
-					Yönetici (Admin) yetkisi
+					Admin access
 				</label>
 			</div>
 
 			<div className="mt-4 flex items-center justify-between">
 				<Button type="button" variant="secondary" onClick={handleSendReset} isLoading={sendReset.isPending}>
 					<span className="flex items-center gap-1">
-						<Send size={16} /> Şifre Sıfırlama Linki Gönder
+						<Send size={16} /> Send Password Reset Link
 					</span>
 				</Button>
 				<Button type="button" onClick={handleSave} isLoading={updateAccount.isPending}>
-					Kaydet
+					Save
 				</Button>
 			</div>
 
@@ -137,9 +142,9 @@ export default function AccountSection({ customerId, user }) {
 				open={confirmingGrant}
 				onClose={() => setConfirmingGrant(false)}
 				onConfirm={doSave}
-				title="Yönetici yetkisi ver"
-				description="Bu kullanıcıya tam yönetici (admin) yetkisi vermek üzeresiniz. Bu, panele tam erişim anlamına gelir. Devam etmek istediğinize emin misiniz?"
-				confirmLabel="Yetki Ver"
+				title="Grant admin access"
+				description="You are about to give this user full admin access. This means full access to the admin panel. Continue?"
+				confirmLabel="Grant Access"
 				confirmVariant="primary"
 				isLoading={updateAccount.isPending}
 			/>

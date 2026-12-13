@@ -17,37 +17,39 @@ function formatCustomer(user) {
 
 export default function InvoicesPage() {
 	const [page, setPage] = useState(0);
-	const { data, isLoading } = useInvoices(page);
+	const { data, isLoading, isError, refetch } = useInvoices(page);
 
 	const invoices = data?.rows ?? [];
 	const totalPages = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1;
 
 	return (
 		<div>
-			<PageHeader title="Faturalar" />
+			<PageHeader title="Invoices" />
 
 			<DataTable
 				isLoading={isLoading}
+				isError={isError}
+				onRetry={() => refetch()}
 				rows={invoices}
 				getRowId={(row) => row.id}
-				emptyMessage="Fatura bulunamadı."
+				emptyMessage="No invoices found."
 				columns={[
-					{ key: "documentNumber", header: "Fatura No" },
-					{ key: "customer", header: "Müşteri", render: (row) => formatCustomer(row.user) },
+					{ key: "documentNumber", header: "Invoice no." },
+					{ key: "customer", header: "Customer", render: (row) => formatCustomer(row.user) },
 					{
 						key: "order",
-						header: "Sipariş",
+						header: "Order",
 						render: (row) => (row.orders?.[0] ? `#${row.orders[0].orderNumber}` : "-"),
 					},
 					{
 						key: "grandTotal",
-						header: "Tutar",
+						header: "Amount",
 						render: (row) => `$${parseFloat(row.grandTotal ?? 0).toFixed(2)}`,
 					},
 					{
 						key: "issueDate",
-						header: "Tarih",
-						render: (row) => (row.issueDate ? new Date(row.issueDate).toLocaleDateString("tr-TR") : "-"),
+						header: "Date",
+						render: (row) => (row.issueDate ? new Date(row.issueDate).toLocaleDateString("en-US") : "-"),
 					},
 				]}
 				actions={(row) =>
@@ -57,6 +59,8 @@ export default function InvoicesPage() {
 							target="_blank"
 							rel="noreferrer"
 							className="text-text-light hover:text-custom-blue"
+							aria-label="Invoice PDF"
+							title="Invoice PDF"
 						>
 							<FileText size={16} />
 						</a>

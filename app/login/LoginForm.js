@@ -10,8 +10,8 @@ import api from "@/lib/api";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 const schema = yup.object({
-	email: yup.string().email("Geçerli bir e-posta girin").required("E-posta zorunlu"),
-	password: yup.string().required("Şifre zorunlu"),
+	email: yup.string().email("Enter a valid email").required("Email is required"),
+	password: yup.string().required("Password is required"),
 });
 
 export default function LoginForm() {
@@ -37,7 +37,7 @@ export default function LoginForm() {
 		try {
 			const { data } = await api.post("/auth/login", values);
 			if (data?.data?.isAdmin !== "admin") {
-				setServerError("Bu hesabın admin paneline erişim yetkisi yok.");
+				setServerError("This account does not have access to the admin panel.");
 				return;
 			}
 			// Clear the (likely cached-as-unauthenticated) currentUser query so
@@ -46,7 +46,7 @@ export default function LoginForm() {
 			await queryClient.resetQueries({ queryKey: ["currentUser"] });
 			router.push("/");
 		} catch (error) {
-			setServerError(error?.response?.data?.message || "Giriş başarısız.");
+			setServerError(error?.response?.data?.message || "Login failed.");
 		}
 	};
 
@@ -56,10 +56,10 @@ export default function LoginForm() {
 			className="w-full max-w-sm bg-white p-8 shadow-custom"
 		>
 			<h1 className="font-montserrat text-2xl font-semibold text-text-dark">ESK Admin</h1>
-			<p className="mt-1 text-sm text-text-light">Yönetici girişi</p>
+			<p className="mt-1 text-sm text-text-light">Admin login</p>
 
 			<div className="mt-6">
-				<label className="block text-sm font-medium text-text-dark">E-posta</label>
+				<label className="block text-sm font-medium text-text-dark">Email</label>
 				<input
 					type="email"
 					{...register("email")}
@@ -69,7 +69,7 @@ export default function LoginForm() {
 			</div>
 
 			<div className="mt-4">
-				<label className="block text-sm font-medium text-text-dark">Şifre</label>
+				<label className="block text-sm font-medium text-text-dark">Password</label>
 				<input
 					type="password"
 					{...register("password")}
@@ -87,7 +87,7 @@ export default function LoginForm() {
 				disabled={isSubmitting}
 				className="mt-6 w-full bg-custom-blue py-2 font-medium text-white transition hover:bg-custom-button-green disabled:opacity-50"
 			>
-				{isSubmitting ? "Giriş yapılıyor..." : "Giriş Yap"}
+				{isSubmitting ? "Logging in…" : "Log in"}
 			</button>
 		</form>
 	);

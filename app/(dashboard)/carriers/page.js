@@ -39,35 +39,35 @@ export default function CarriersPage() {
 		try {
 			if (editingCarrier) {
 				await updateCarrier.mutateAsync({ id: editingCarrier.id, ...values });
-				notifySuccess("Kargo firması güncellendi.");
+				notifySuccess("Carrier updated.");
 			} else {
 				await createCarrier.mutateAsync(values);
-				notifySuccess("Kargo firması eklendi.");
+				notifySuccess("Carrier added.");
 			}
 			setFormOpen(false);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "İşlem başarısız.");
+			notifyError(error?.response?.data?.message || "Something went wrong.");
 		}
 	};
 
 	const handleDelete = async () => {
 		try {
 			await deleteCarrier.mutateAsync(deletingCarrier.id);
-			notifySuccess("Kargo firması silindi.");
+			notifySuccess("Carrier deleted.");
 			setDeletingCarrier(null);
 		} catch (error) {
-			notifyError(error?.response?.data?.message || "Silme başarısız.");
+			notifyError(error?.response?.data?.message || "Couldn't delete.");
 		}
 	};
 
 	return (
 		<div>
 			<PageHeader
-				title="Kargo Firmaları"
+				title="Carriers"
 				action={
 					<Button onClick={openCreate}>
 						<span className="flex items-center gap-1">
-							<Plus size={16} /> Yeni Kargo Firması
+							<Plus size={16} /> New carrier
 						</span>
 					</Button>
 				}
@@ -77,24 +77,25 @@ export default function CarriersPage() {
 				isLoading={isLoading}
 				rows={carriers}
 				getRowId={(row) => row.id}
-				emptyMessage="Kargo firması bulunamadı"
+				emptyMessage="No carriers found"
 				columns={[
-					{ key: "name", header: "Sağlayıcı" },
-					{ key: "shipmentCount", header: "Gönderi Sayısı", render: (row) => row.shipmentCount ?? 0 },
+					{ key: "name", header: "Carrier" },
+					{ key: "shipmentCount", header: "Shipments", render: (row) => row.shipmentCount ?? 0 },
 					{
 						key: "totalPaid",
-						header: "Toplam Ödenen",
+						header: "Total paid",
 						render: (row) => `$${parseFloat(row.totalPaid ?? 0).toFixed(2)}`,
 					},
 				]}
 				actions={(row) => (
 					<div className="flex justify-end gap-3">
-						<button type="button" onClick={() => openEdit(row)} className="text-text-light hover:text-custom-blue">
+						<button type="button" onClick={() => openEdit(row)} className="text-text-light hover:text-custom-blue" aria-label={`Edit ${row.name}`}>
 							<Pencil size={16} />
 						</button>
 						<button
 							type="button"
 							onClick={() => setDeletingCarrier(row)}
+							aria-label={`Delete ${row.name}`}
 							className="text-text-light hover:text-red-600"
 						>
 							<Trash2 size={16} />
@@ -115,8 +116,8 @@ export default function CarriersPage() {
 				open={Boolean(deletingCarrier)}
 				onClose={() => setDeletingCarrier(null)}
 				onConfirm={handleDelete}
-				title="Kargo firmasını sil"
-				description={`"${deletingCarrier?.name}" kargo firmasını silmek istediğinize emin misiniz?`}
+				title="Delete carrier"
+				description={`Are you sure you want to delete the carrier "${deletingCarrier?.name}"?`}
 				isLoading={deleteCarrier.isPending}
 			/>
 		</div>

@@ -56,6 +56,7 @@ export const navSections = [
 		children: [
 			{ label: "Shipments", href: "/shipments" },
 			{ label: "Carriers", href: "/carriers" },
+			{ label: "Ship-from Addresses", href: "/ship-from" },
 			// Carrier Prices removed - never reflected real pricing.
 			// Deci Ranges removed - table was always empty (0 rows).
 			// Shipping Profiles still dropped from this section - see Phase 3

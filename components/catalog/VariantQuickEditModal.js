@@ -13,21 +13,21 @@ import FormField, { inputClass, checkboxClass } from "@/components/ui/FormField"
 // PUT with a raw Postgres error (confirmed live: "invalid input syntax for type
 // integer"). Enforce whole numbers here rather than let the request 500.
 const schema = yup.object({
-	title: yup.string().required("Başlık zorunlu"),
+	title: yup.string().required("Title is required"),
 	sku: yup.string().nullable(),
 	one_four_units: yup
 		.number()
-		.integer("Tam sayı olmalı")
+		.integer("Must be a whole number")
 		.nullable()
 		.transform((v, orig) => (orig === "" ? null : v)),
 	five_nine_units: yup
 		.number()
-		.integer("Tam sayı olmalı")
+		.integer("Must be a whole number")
 		.nullable()
 		.transform((v, orig) => (orig === "" ? null : v)),
 	ten_plus_units: yup
 		.number()
-		.integer("Tam sayı olmalı")
+		.integer("Must be a whole number")
 		.nullable()
 		.transform((v, orig) => (orig === "" ? null : v)),
 	available: yup.boolean(),
@@ -61,9 +61,9 @@ export default function VariantQuickEditModal({ open, onClose, variant, onSubmit
 	const submit = (values) => onSubmit({ id: variant.id, ...values });
 
 	return (
-		<Modal open={open} onClose={onClose} title="Varyantı Düzenle">
+		<Modal open={open} onClose={onClose} title="Edit Variant">
 			<form onSubmit={handleSubmit(submit)} className="space-y-4">
-				<FormField label="Başlık" error={errors.title}>
+				<FormField label="Title" error={errors.title}>
 					<input {...register("title")} className={inputClass} autoFocus />
 				</FormField>
 
@@ -72,28 +72,28 @@ export default function VariantQuickEditModal({ open, onClose, variant, onSubmit
 				</FormField>
 
 				<div className="grid grid-cols-3 gap-3">
-					<FormField label="1-4 Adet" error={errors.one_four_units}>
+					<FormField label="1-4 Units" error={errors.one_four_units}>
 						<input type="number" step="1" {...register("one_four_units")} className={inputClass} />
 					</FormField>
-					<FormField label="5-9 Adet" error={errors.five_nine_units}>
+					<FormField label="5-9 Units" error={errors.five_nine_units}>
 						<input type="number" step="1" {...register("five_nine_units")} className={inputClass} />
 					</FormField>
-					<FormField label="10+ Adet" error={errors.ten_plus_units}>
+					<FormField label="10+ Units" error={errors.ten_plus_units}>
 						<input type="number" step="1" {...register("ten_plus_units")} className={inputClass} />
 					</FormField>
 				</div>
 
 				<label className="flex items-center gap-2 text-sm text-text-dark">
 					<input type="checkbox" {...register("available")} className={checkboxClass} />
-					Satışa açık
+					Available for sale
 				</label>
 
 				<div className="flex justify-end gap-2 pt-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
-						Vazgeç
+						Cancel
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Kaydet
+						Save
 					</Button>
 				</div>
 			</form>

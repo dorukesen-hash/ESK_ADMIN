@@ -11,7 +11,7 @@ import CatalogNodePicker from "./CatalogNodePicker";
 import { collectDescendantIds } from "@/lib/catalogNodeTree";
 
 const schema = yup.object({
-	name: yup.string().required("İsim zorunlu"),
+	name: yup.string().required("Name is required"),
 	description: yup.string().nullable(),
 	sku: yup.string().nullable(),
 	available: yup.boolean(),
@@ -79,20 +79,20 @@ export default function CatalogNodeFormModal({
 	};
 
 	return (
-		<Modal open={open} onClose={onClose} title={isEdit ? "Node'u Düzenle" : "Yeni Node"}>
+		<Modal open={open} onClose={onClose} title={isEdit ? "Edit Node" : "New Node"}>
 			<form onSubmit={handleSubmit(submit)} className="space-y-4">
-				<FormField label="İsim" error={errors.name}>
+				<FormField label="Name" error={errors.name}>
 					<input {...register("name")} className={inputClass} autoFocus />
 				</FormField>
 
-				<FormField label="Üst Node" error={errors.parentId}>
+				<FormField label="Parent node" error={errors.parentId}>
 					<CatalogNodePicker
 						tree={tree}
 						value={parentId}
 						onChange={(value) => setValue("parentId", value)}
 						excludeIds={excludeIds}
 						includeRootOption
-						placeholder="Seçiniz"
+						placeholder="Select…"
 					/>
 				</FormField>
 
@@ -100,21 +100,21 @@ export default function CatalogNodeFormModal({
 					<input {...register("sku")} className={inputClass} />
 				</FormField>
 
-				<FormField label="Açıklama" error={errors.description}>
+				<FormField label="Description" error={errors.description}>
 					<textarea {...register("description")} rows={3} className={textareaClass} />
 				</FormField>
 
 				<label className="flex items-center gap-2 text-sm text-text-dark">
 					<input type="checkbox" {...register("available")} className={checkboxClass} />
-					Satışa açık
+					Available for sale
 				</label>
 
 				<div className="flex justify-end gap-2 pt-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
-						Vazgeç
+						Cancel
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Kaydet
+						Save
 					</Button>
 				</div>
 			</form>

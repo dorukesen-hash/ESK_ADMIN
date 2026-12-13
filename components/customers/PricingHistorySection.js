@@ -3,24 +3,24 @@
 import { usePricingAuditLog } from "@/hooks/customers/usePricingAuditLog";
 
 const TYPE_LABELS = {
-	special_price: "Özel Fiyat",
-	discount_percent: "Genel İndirim",
+	special_price: "Special price",
+	discount_percent: "General discount",
 };
 
 const ACTION_LABELS = {
-	create: "Eklendi",
-	update: "Güncellendi",
-	delete: "Kaldırıldı",
+	create: "Added",
+	update: "Updated",
+	delete: "Removed",
 };
 
 function formatUser(user) {
-	if (!user) return "Bilinmiyor";
+	if (!user) return "Unknown";
 	const name = `${user.name ?? ""} ${user.surname ?? ""}`.trim();
-	return name || user.email || "Bilinmiyor";
+	return name || user.email || "Unknown";
 }
 
 function formatValue(entry, value) {
-	if (value === null || value === undefined) return "boş";
+	if (value === null || value === undefined) return "empty";
 	return entry.type === "discount_percent" ? `%${value}` : `$${value}`;
 }
 
@@ -29,18 +29,18 @@ export default function PricingHistorySection({ userId }) {
 
 	return (
 		<div>
-			<h3 className="mb-2 font-medium text-text-dark">Fiyatlandırma Geçmişi</h3>
+			<h3 className="mb-2 font-medium text-text-dark">Pricing History</h3>
 			{isLoading ? (
-				<p className="text-sm text-text-light">Yükleniyor...</p>
+				<p className="text-sm text-text-light">Loading…</p>
 			) : entries.length === 0 ? (
-				<p className="text-sm text-text-light">Kayıt bulunamadı.</p>
+				<p className="text-sm text-text-light">No results.</p>
 			) : (
 				<table className="w-full text-sm">
 					<tbody>
 						{entries.map((entry) => (
 							<tr key={entry.id} className="border-b border-border-gray">
 								<td className="py-2 text-text-light">
-									{new Date(entry.createdAt).toLocaleString("tr-TR")}
+									{new Date(entry.createdAt).toLocaleString("en-US")}
 								</td>
 								<td className="py-2">
 									{TYPE_LABELS[entry.type] ?? entry.type}

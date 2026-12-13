@@ -66,7 +66,15 @@ export function useAllVariants() {
 export function useUpdateVariantField() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, field, value }) => api.put("/admin/variant/", { id, [field]: value }),
+		// `bulk: true` turns on the API's bulk-edit rules; `clear: true` is the
+		// explicit "empty this field" flag Bulk Edit must send.
+		mutationFn: ({ id, field, value, clear, bulk }) =>
+			api.put("/admin/variant/", {
+				id,
+				[field]: value,
+				...(bulk ? { bulk: true } : {}),
+				...(clear ? { clear: true } : {}),
+			}),
 		onSuccess: (_data, { id, field, value }) => {
 			queryClient.setQueryData(["variants-all"], (old) =>
 				old ? old.map((row) => (row.id === id ? { ...row, [field]: value } : row)) : old

@@ -6,7 +6,7 @@ import api from "@/lib/api";
 // Same fixed status labels getOrders' status filter recognizes (see
 // app/(dashboard)/orders/page.js) - one lightweight limit=1 request per status,
 // reading only the `count` field, since there's no group-by-status endpoint.
-const STATUSES = ["New", "In Progress", "Completed", "On Hold", "Cancelled", "Refunded"];
+const STATUSES = ["Pending","In Progress", "Completed", "On Hold", "Cancelled", "Refunded"];
 
 export function useOrderStatusCounts() {
 	const results = useQueries({
